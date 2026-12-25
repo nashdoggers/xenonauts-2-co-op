@@ -6,6 +6,8 @@ namespace X2Coop.Battle
     /// <summary>The line a commanding guest reads at the top of the battle. No game types, so it is tested offline.</summary>
     internal static class BattleWords
     {
+        internal const string NoSoldier = "You command no soldier right now. The host can give you one.";
+
         internal static string Status(BattleSquadMsg s, bool asking, int queued)
         {
             var able = new List<string>();
@@ -16,7 +18,7 @@ namespace X2Coop.Battle
                 mine++;
                 if (x.Able) { able.Add(x.Name); }
             }
-            if (mine == 0) { return "The host has not given you a soldier."; }
+            if (mine == 0) { return NoSoldier; }
             if (!s.PlayersTurn) { return "Wait for your turn."; }
             if (asking) { return "Asking the host..." + (queued > 0 ? " (" + queued + " more to come)" : string.Empty); }
             if (able.Count == 0) { return "None of your soldiers can act. The host ends the turn."; }

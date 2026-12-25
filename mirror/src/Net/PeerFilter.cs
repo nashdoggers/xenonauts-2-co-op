@@ -11,6 +11,19 @@ namespace X2Coop.Net
     /// </summary>
     internal static class PeerFilter
     {
+        /// <summary>
+        /// The address to dial for a PC name. Windows often gives an IPv6 address first, which every host
+        /// refuses. Null when none of them can work.
+        /// </summary>
+        internal static IPAddress Pick(IPAddress[] found)
+        {
+            foreach (IPAddress a in found)
+            {
+                if (a.AddressFamily == AddressFamily.InterNetwork && Allowed(a)) { return a; }
+            }
+            return null;
+        }
+
         internal static bool Allowed(IPAddress ip)
         {
             if (ip == null) { return false; }

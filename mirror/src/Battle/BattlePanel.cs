@@ -79,7 +79,7 @@ namespace X2Coop.Battle
         {
             if (v == null) { return; }
             BattleSoldier[] mine = v.Soldiers.Where(s => s.Yours).ToArray();
-            GUILayout.Label(mine.Length == 0 ? "The host has not given you a soldier."
+            GUILayout.Label(mine.Length == 0 ? BattleWords.NoSoldier
                 : !v.PlayersTurn ? "Wait for your turn." : BattleRequests.Text ?? "Choose a soldier, then an order.");
             foreach (BattleSoldier s in mine)
             {

@@ -481,7 +481,8 @@ namespace X2Coop.Runtime
             {
                 // Handshake/save/delta traffic - session layer (T2.3+) owns it.
                 if (Log.EachMessage != 0 || (msg.Type != MsgType.StateDelta && msg.Type != MsgType.PosDelta
-                    && msg.Type != MsgType.SaveChunk && msg.Type != MsgType.ReportLines && msg.Type != MsgType.ReportReceipt))
+                    && msg.Type != MsgType.SaveChunk && msg.Type != MsgType.ReportLines && msg.Type != MsgType.ReportReceipt
+                    && msg.Type != MsgType.AirCombatFrame))
                 {
                     Log.Info("net rx peer=" + peerId + " type=" + msg.Type);
                 }

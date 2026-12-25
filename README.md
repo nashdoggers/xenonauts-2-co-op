@@ -52,9 +52,9 @@ The host starts or loads a campaign, presses **F6** on the world map and clicks 
 | Ground battles | commands their soldiers | commands their soldiers, by clicking as in a normal battle |
 | Chat (Enter, or T in a battle) and pings (hold G and click) | yes | yes |
 | Starting missions, equipping soldiers, selling, transfers, popup decisions, cancelling workshop projects, demolishing, dismissing people, placing new bases, buying aircraft | yes | no, the host does it |
-| Air combat | yes | waits until it is over |
+| Air combat | flies it | watches it as a radar picture |
 
-The friend may do everything marked "yes" from the start. With F6 the host can switch off research, workshop projects, building and hiring, aircraft, the clock and ground battles. Chat, pings and renaming soldiers are always on. If the friend's connection drops, their game gets back in by itself, also in the middle of a battle.
+The friend may do everything marked "yes" from the start. With F6 the host can switch off research, workshop projects, building and hiring, aircraft, the clock, ground battles and the picture of air combat. Chat, pings and renaming soldiers are always on. If the friend's connection drops, their game gets back in by itself, also in the middle of a battle.
 
 ## Good to know
 

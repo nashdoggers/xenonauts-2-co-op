@@ -293,6 +293,9 @@ namespace X2Coop
     ///                                       runs pause for the snapshot and
     ///                                       resume without input. -1 = off
     ///                                       (default; game stays paused).
+    ///   x2coop.airWatch=&lt;0|1&gt;               What the host's F6 box "Let the guest
+    ///                                       watch air combat" begins as
+    ///                                       (default 1 = ticked).
     ///   x2coop.autoLoadSave=&lt;name|path&gt;     T5.5 scripted-verify knob
     ///                                       (X2COOP_PROBES/Debug builds):
     ///                                       LoadGame on first reaching the

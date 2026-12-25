@@ -87,7 +87,7 @@ namespace X2Coop.Net
         RenameOrder = 81,     // G->H  a new name for a soldier (Orders/RenameMessage.cs)
         // -- the host's air combat (AirCombatMessages.cs) ----------------------
         AirCombatStatus = 90, // H->G  phase + outcome + roster
-        AirCombatFrame = 91,  // H->G  positions, only with x2coop.airWatch=1 on the host
+        AirCombatFrame = 91,  // H->G  positions, while the host lets the guest watch
     }
 
     /// <summary>Why HelloAck refuses a join (HelloRejectReason.None = accepted).</summary>

@@ -37,7 +37,7 @@ internal static partial class PackCheck
             return File.Exists(f) ? Assembly.LoadFrom(f) : null;
         };
         StandIns(Environment.GetEnvironmentVariable("HOOK_CHECK_STAND_INS"));
-        try { Run(Path.GetFullPath(a[0])); Sync(Path.GetFullPath(a[0])); Battle(Path.GetFullPath(a[0])); Screens(); AircraftClicks(); }
+        try { Run(Path.GetFullPath(a[0])); Sync(Path.GetFullPath(a[0])); Battle(Path.GetFullPath(a[0])); Screens(); AircraftClicks(); Air(); Scenarios(); Net(); }
         catch (Exception ex) { _bad++; Console.WriteLine("FAIL pack: " + (ex.InnerException ?? ex)); }
         Console.WriteLine("pack checks " + _done + ", failed " + _bad);
         return _bad == 0 ? 0 : 1;

@@ -308,7 +308,7 @@ namespace X2Coop.Mirror
         {
             try
             {
-                if (MirrorState.Mode != MirrorMode.Off)
+                if (MirrorState.Mode != MirrorMode.Off || Session.SessionClient.WaitingForCopy)
                 {
                     if (XenonautsInputMappings.QUICK_LOAD != null
                         && XenonautsInputMappings.QUICK_LOAD.TestAction(report))
@@ -332,7 +332,7 @@ namespace X2Coop.Mirror
         {
             try
             {
-                if (MirrorState.Mode != MirrorMode.Off)
+                if (MirrorState.Mode != MirrorMode.Off || Session.SessionClient.WaitingForCopy)
                 {
                     Log.Info("blocked LoadGame (guest in-session, mode=" + MirrorState.Mode
                         + ", via LoadGameCommand path="
@@ -439,7 +439,7 @@ namespace X2Coop.Mirror
         {
             try
             {
-                if (MirrorState.Mode != MirrorMode.Off)
+                if (MirrorState.Mode != MirrorMode.Off || Session.SessionClient.WaitingForCopy)
                 {
                     Log.Info("blocked TryAndStartNewGame1stPass (guest in-session, mode="
                         + MirrorState.Mode + " - raw campaign-delete path)");

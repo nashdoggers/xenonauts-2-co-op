@@ -76,6 +76,7 @@ namespace X2Coop.Net
         private readonly Dictionary<int, SendPacer> _pacers = new Dictionary<int, SendPacer>();
         private readonly Stopwatch _sinceConnect = Stopwatch.StartNew();
         private readonly LogLimit _errorLimit = new LogLimit();
+        private readonly LogLimit _dropLimit = new LogLimit(); // anyone in the network can cause these lines
         private string _dialAddress;    // guest: last Connect target, for Redial - never logged
         private int _dialPort;
 
@@ -169,6 +170,7 @@ namespace X2Coop.Net
                 return false;
             }
             _role = Role.Host;
+            MsgCodec.DropLogsLeft = 50;
             bool ok = TryStart(port);
             if (!ok)
             {
@@ -209,6 +211,7 @@ namespace X2Coop.Net
                 return false;
             }
             _role = Role.Guest;
+            MsgCodec.DropLogsLeft = 50;
             if (!TryStart(0))
             {
                 _role = Role.None;
@@ -237,14 +240,28 @@ namespace X2Coop.Net
             }
             try
             {
-                NetPeer peer = _manager.Connect(address, port, Protocol.ConnectKey);
+                string dial = address;
+                System.Net.IPAddress ip;
+                if (!System.Net.IPAddress.TryParse(address, out ip))
+                {
+                    // A PC name. Never log it, nor what the lookup says about it.
+                    try { ip = PeerFilter.Pick(System.Net.Dns.GetHostAddresses(address)); }
+                    catch (Exception) { ip = null; }
+                    if (ip == null)
+                    {
+                        OnPeerDisconnected(null, new DisconnectInfo { Reason = DisconnectReason.UnknownHost });
+                        return -1;
+                    }
+                    dial = ip.ToString();
+                }
+                NetPeer peer = _manager.Connect(dial, port, Protocol.ConnectKey);
                 if (peer == null)
                 {
                     Log.Warn("net connect: request already pending (no new peer)");
                     return -1;
                 }
                 _serverPeerId = peer.Id;
-                _dialAddress = address;
+                _dialAddress = dial;
                 _dialPort = port;
                 Log.Info("net connecting peer=" + peer.Id);
                 return peer.Id;
@@ -409,16 +426,26 @@ namespace X2Coop.Net
             }
         }
 
+        /// <summary>The largest message this side takes. Nothing a guest sends comes near what a host may send.</summary>
+        private int MaxIn { get { return _role == Role.Host ? Protocol.MaxFromGuest : Protocol.MaxMessageSize; } }
+
         /// <summary>Next queued transport event for the session layer (T2.2+).</summary>
         public bool TryDequeue(out NetEvent evt)
         {
-            if (_events.Count == 0)
+            while (_events.Count > 0)
             {
-                evt = default(NetEvent);
-                return false;
+                evt = _events.Dequeue();
+                if (evt.Kind != NetEventKind.Message || !WireZip.IsPacked(evt.Data)) { return true; }
+                byte[] plain = WireZip.Unpack(evt.Data, MaxIn);
+                if (plain != null)
+                {
+                    evt = new NetEvent(evt.Kind, evt.PeerId, plain, evt.Delivery, null);
+                    return true;
+                }
+                _dropLimit.Warn("net msg dropped: damaged zipped message len=" + evt.Data.Length);
             }
-            evt = _events.Dequeue();
-            return true;
+            evt = default(NetEvent);
+            return false;
         }
 
         /// <summary>Stop sockets/threads, drop peers and any undelivered events.</summary>
@@ -457,13 +484,13 @@ namespace X2Coop.Net
             {
                 if (_role != Role.Host)
                 {
-                    Log.Warn("net reject: inbound request while role=" + _role);
+                    _dropLimit.Warn("net reject: inbound request while role=" + _role);
                     request.Reject();
                     return;
                 }
                 if (request.RemoteEndPoint == null || !PeerFilter.Allowed(request.RemoteEndPoint.Address))
                 {
-                    Log.Warn("net reject: peer is not on a private or Radmin network");
+                    _dropLimit.Warn("net reject: peer is not on a private or Radmin network");
                     request.Reject();
                     return;
                 }
@@ -476,7 +503,7 @@ namespace X2Coop.Net
                 if (peer == null)
                 {
                     // Wrong key/version, or a duplicate already handled.
-                    Log.Warn("net reject: bad connect key");
+                    _dropLimit.Warn("net reject: bad connect key");
                 }
                 // Accepted: the Connect event is queued and lands next PollEvents.
             }
@@ -533,20 +560,15 @@ namespace X2Coop.Net
             try
             {
                 int n = reader.AvailableBytes;
-                if (n > Protocol.MaxMessageSize)
+                if (n > MaxIn)
                 {
-                    Log.Warn("net msg dropped: len=" + n + " > max=" + Protocol.MaxMessageSize);
+                    _dropLimit.Warn("net msg dropped: len=" + n + " > max=" + MaxIn);
                     reader.Recycle();
                     return;
                 }
                 byte[] buf = reader.GetRemainingBytes(); // copy out of the pooled packet
                 reader.Recycle();                        // AutoRecycle=false: required
-                if (WireZip.IsPacked(buf))
-                {
-                    int zipped = buf.Length;
-                    buf = WireZip.Unpack(buf);
-                    if (buf == null) { Log.Warn("net msg dropped: damaged zipped message len=" + zipped); return; }
-                }
+                // Still zipped: TryDequeue unpacks one at a time, so a pile of them cannot fill the memory.
                 _events.Enqueue(new NetEvent(NetEventKind.Message, peer != null ? peer.Id : -1, buf, method, null));
             }
             catch (Exception ex)

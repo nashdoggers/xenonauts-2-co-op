@@ -117,11 +117,12 @@ STEP 4 - PLAY
     The turn ends when both of you have pressed End turn (the host alone, if no guest soldier can act).
     Under F6, "Battle" the host can change who has which soldier and, after pressing End turn, click
     "End turn without waiting". After the mission both of you are back on the map.
-    Air combat: the host flies it. The guest's map waits until it is over.
+    Air combat: the host flies it. The guest's map waits and shows the fight as a radar picture.
 19. Host, at the end: go back to the world map and save. Iron Man campaign: use the game's own Save and
-    Quit in the Esc menu; closing the window loses everything since the last automatic save. Any other
-    campaign: save by hand, press F6, click Stop hosting, then quit the game.
-    The guest's game goes back to its main menu by itself.
+    Quit in the Esc menu, which takes you to the main menu; closing the window instead loses everything
+    since the last automatic save. Any other campaign: save by hand.
+    Then, in both cases, press F6, click Stop hosting and quit the game. The guest's game goes back to its
+    main menu by itself.
 
 NEXT TIME
 20. Host: start with Start-Coop-Test.cmd again, not with Play in Steam: the co-op campaign is only there.
@@ -129,6 +130,8 @@ NEXT TIME
 21. Guest: start the game as before, press F6, type the address and click Join. Only the host has the save.
 
 IF SOMETHING GOES WRONG
+- Host: quitting a battle to the main menu stops hosting. Load your save, press F6 and click Host a game;
+  your friend then clicks Join.
 - Something looks wrong on the guest's map: guest, press F6 and click Reload map.
 - "Catching up with your friend": wait. It takes about as long as loading a save.
 - "Your friend is in the main menu", "... is loading a mission", "... is in the mission" and the like:
@@ -156,5 +159,6 @@ New versions are at github.com/nashdoggers/xenonauts-2-co-op/releases
 While connected, the guest's mod sends its own error and status lines to the host's PC, and to nobody
 else. After a crash it also sends the end of its last log and the game's crash lines. Windows name, PC
 name, e-mail and network addresses are taken out first. Guest, to switch it off: untick "Send problem
-reports to the host" in the F6 window before you join. It stays off until you tick it again.
+reports to the host" in the F6 window before you join. It stays off in this folder until you tick it
+again. A new version of this zip starts with it on, so untick it there too.
 Do not post pictures of the Check-Connection window: it shows your Radmin address.

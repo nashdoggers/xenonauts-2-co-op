@@ -19,24 +19,41 @@ namespace X2Coop.AirWatch
 {
     /// <summary>
     /// Air combat runs in a world of its own inside the living strategy world, so the guest's map
-    /// just stops. This tells the guest why, and with -x2coop.airWatch=1 on the HOST also streams
-    /// a picture of the fight. It only reads the host's game. Everything is tied to the session id,
-    /// so nothing carries over to another session.
+    /// just stops. This tells the guest why, and while the host allows it (a box in F6, ticked to
+    /// begin with) also streams a picture of the fight. It only reads the host's game. Everything is
+    /// tied to the session id, so nothing carries over to another session.
     /// </summary>
     internal static class AirCombatLink
     {
         // ---- host ----
         private const float Every = 0.1f, EndHold = 0.5f;
+        private const int PictureTries = 5;
         private static readonly System.Reflection.FieldInfo DriverField = AccessTools.Field(typeof(AirCombatDriverSystem), "_acDriver");
         private static readonly System.Reflection.FieldInfo WorldField = AccessTools.Field(typeof(AirCombatController), "_acWorld");
         private static AirCombatStatusMsg _sent;   // null: this guest has been told nothing
         private static Guid _session;
         private static float _next, _quietSince;
-        private static int _number, _errors;
+        private static int _number, _errors, _pictureErrors;
         private static bool _failed;
+        private static bool? _allowed;            // null: the host has not touched the box
+        private static World _battle;             // the fight the guest has a picture of
         internal static AirCombatEnd LastEnd;
 
-        internal static bool HostLive { get { return DebugSettings.GetInt("airWatch", 0) != 0; } }
+        /// <summary>
+        /// Host switch, on by default: the guest sees more and can do no more. Lasts until the game
+        /// closes. -x2coop.airWatch=0 or 1 sets what it begins as.
+        /// </summary>
+        internal static bool HostAllows { get { return _allowed ?? DebugSettings.GetInt("airWatch", 1) != 0; } }
+
+        /// <summary>The box in F6. Works in the middle of a fight: the next look tells the guest.</summary>
+        internal static void Allow(bool on)
+        {
+            if (HostAllows == on) { return; }
+            _allowed = on;
+            _pictureErrors = 0;
+            _next = 0f;
+            Log.Info("air combat: the host lets the guest watch=" + on);
+        }
 
         /// <summary>Host main thread, every frame. Ten looks a second.</summary>
         internal static void HostTick(Runner runner, float now)
@@ -49,6 +66,14 @@ namespace X2Coop.AirWatch
             {
                 World battle;
                 AirCombatStatusMsg s = Look(out battle);
+                if (battle != null && !ReferenceEquals(battle, _battle) && _sent != null && _sent.Live)
+                {
+                    // The next fight began before the last picture was taken down: that goes first.
+                    s.Live = false;
+                    s.Units = new AirUnitInfo[0];
+                    battle = null;
+                }
+                _battle = battle;
                 if (s.Phase == AirCombatPhase.None && _sent != null && _sent.Phase != AirCombatPhase.None)
                 {
                     // The result dialog opens a few frames after the battle closes.
@@ -63,7 +88,7 @@ namespace X2Coop.AirWatch
                     _sent = s;
                     Log.Info("air combat: told guest phase=" + s.Phase + " end=" + s.End + " aircraft=" + s.Units.Length + " live=" + s.Live);
                 }
-                if (s.Live && battle != null) { Send(runner, peer, Frame(battle)); }
+                if (battle != null && !Mirror.MirrorState.HostJoinFreeze) { SendPicture(runner, peer, battle); } // nobody sees it while the guest loads
             }
             catch (Exception ex)
             {
@@ -75,6 +100,23 @@ namespace X2Coop.AirWatch
                 Log.Warn("air combat: link off for this session");
                 if (_sent != null) { Send(runner, peer, new AirCombatStatusMsg { SessionId = _session }); }
             }
+        }
+
+        private static void SendPicture(Runner runner, int peer, World battle)
+        {
+            try
+            {
+                Send(runner, peer, Frame(battle));
+                _pictureErrors = 0;
+            }
+            catch (Exception ex) { PictureFailed(ex); }
+        }
+
+        /// <summary>The picture is an extra: when it keeps failing it goes, and the guest still reads what is going on.</summary>
+        private static void PictureFailed(Exception ex)
+        {
+            Log.Exception("air combat picture", ex);
+            if (++_pictureErrors == PictureTries) { Log.Warn("air combat: no picture for the rest of this session"); }
         }
 
         private static AirCombatStatusMsg Look(out World battle)
@@ -103,15 +145,27 @@ namespace X2Coop.AirWatch
             if (logic == null || logic.StateMachine == null) { return s; }
             ACStates state = logic.StateMachine.State;
             if (state >= ACStates.Combat) { s.Phase = AirCombatPhase.Fighting; }
-            if (!HostLive || state < ACStates.Deploy) { return s; }
+            if (!HostAllows || _pictureErrors >= PictureTries || state < ACStates.Deploy) { return s; }
+            if (state > ACStates.Combat)
+            {
+                // Decided, and the battle is about to close: the last picture stays up and nothing more is read.
+                if (_sent != null && _sent.Live) { s.Live = true; s.Units = _sent.Units; }
+                return s;
+            }
+            try { s.Units = Roster(ac); }
+            catch (Exception ex) { PictureFailed(ex); return s; }
             s.Live = true;
             battle = ac;
+            return s;
+        }
+
+        private static AirUnitInfo[] Roster(World ac)
+        {
             Entity aliens = ac.GetPlayer(Players.ALIEN);
-            s.Units = Aircraft(ac).Select(a => new AirUnitInfo
+            return Aircraft(ac).Select(a => new AirUnitInfo
             {
                 Id = a.ID, Alien = a.HasOwner() && a.Owner().Value == aliens, HitPoints = Whole(a.HitPoints().Maximum), Name = Name(a),
             }).ToArray();
-            return s;
         }
 
         private static IEnumerable<Entity> Aircraft(World ac)
@@ -172,9 +226,10 @@ namespace X2Coop.AirWatch
 
         internal static void OnStatus(AirCombatStatusMsg msg, float now)
         {
+            // After joining again it can be another fight, and a host that restarted counts its frames from one.
+            if (!msg.Live || _status == null || _status.SessionId != msg.SessionId) { _picture = null; }
             _status = msg;
-            if (!msg.Live) { _picture = null; }
-            else
+            if (msg.Live)
             {
                 if (_picture == null) { _picture = new AirPicture(); }
                 _picture.SetRoster(msg.Units);
@@ -193,6 +248,8 @@ namespace X2Coop.AirWatch
             return _status != null && runner != null && _status.SessionId == runner.SessionId ? _status.Text : null;
         }
 
+        internal static AirCombatPhase GuestPhase { get { return _status != null ? _status.Phase : AirCombatPhase.None; } }
+
         internal static AirPicture GuestPicture(Runner runner) { return GuestText(runner) != null ? _picture : null; }
 
         internal static void Reset()
@@ -201,6 +258,8 @@ namespace X2Coop.AirWatch
             _session = Guid.Empty;
             _failed = false;
             _errors = 0;
+            _pictureErrors = 0;
+            _battle = null;
             _quietSince = 0f;
             LastEnd = AirCombatEnd.Unknown;
             _status = null;

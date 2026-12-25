@@ -614,6 +614,18 @@ namespace X2Coop.Session
         }
 
         /// <summary>The campaign ended and the guest has seen it: end the session here, as HostEnded does.</summary>
+        /// <summary>Guest, let in while the host is in a mission: nothing on screen yet, and a copy of the host's game will come.</summary>
+        internal static bool WaitingForCopy { get { return _state == State.InSession && MirrorState.Mode == MirrorMode.Off; } }
+
+        /// <summary>The host's copy is here, but the guest's own campaign is open: keep that one.</summary>
+        internal static void LeaveOwnCampaignOpen()
+        {
+            NetTransport t = _runner != null ? _runner.Transport : null;
+            if (t != null && t.CurrentRole == NetTransport.Role.Guest && t.ServerPeerId >= 0) { t.Disconnect(t.ServerPeerId); }
+            EndSessionToIdle();
+            GuestExit.Notice(GuestExit.OwnCampaignText);
+        }
+
         internal static void LeaveFinishedCampaign()
         {
             NetTransport t = _runner != null ? _runner.Transport : null;

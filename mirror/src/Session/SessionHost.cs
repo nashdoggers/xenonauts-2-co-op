@@ -264,7 +264,7 @@ namespace X2Coop.Session
                 return;
             }
 
-            // A guest who lost the connection in a battle comes back into it, if it may watch battles at all.
+            // A guest may join, or come back after a lost connection, in the middle of a battle, if it may watch battles at all.
             bool battle = Battle.BattleWatch.Live != null;
             if (!battle && (!ScreenGuard.IsOnStrategy || !HostMapReady.Ready))
             {

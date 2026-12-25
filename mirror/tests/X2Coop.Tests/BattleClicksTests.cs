@@ -109,7 +109,7 @@ namespace X2Coop.Tests
         [Fact]
         public void Status_CoversASquadThatCannotAct()
         {
-            Assert.Equal("The host has not given you a soldier.", BattleWords.Status(Turn(Man("Bob", false, true)), false, 0));
+            Assert.Equal("You command no soldier right now. The host can give you one.", BattleWords.Status(Turn(Man("Bob", false, true)), false, 0));
             Assert.Equal("None of your soldiers can act. The host ends the turn.", BattleWords.Status(Turn(Man("Ann", true, false)), false, 0));
         }
 

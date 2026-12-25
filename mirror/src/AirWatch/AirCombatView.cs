@@ -1,25 +1,51 @@
+using System;
 using UnityEngine;
 using X2Coop.Net;
 using X2Coop.Runtime;
+using X2Coop.Session;
+using Xenonauts.Strategy.Systems;
 
 namespace X2Coop.AirWatch
 {
     /// <summary>The guest's radar view of the host's air combat. Watching only: it sends nothing.</summary>
     internal static class AirCombatView
     {
-        private const float Size = 520f, Head = 26f;
+        private const float Head = AirPicture.Head;
         private static readonly Color Ours = new Color(0.45f, 0.8f, 1f), Theirs = new Color(1f, 0.45f, 0.35f);
         private static GUIStyle _label;
+        private static AirPicture _pic, _broken;
         private static float _x, _z, _half;
         private static bool _placed;
 
-        /// <summary>Called from OnGUI inside the panel's 1080p layout.</summary>
-        internal static void Draw(Runner runner, float scale)
+        /// <summary>Called from OnGUI inside the panel's 1080p layout; w and h are the screen in those units.</summary>
+        internal static void Draw(Runner runner, float w, float h)
         {
             AirPicture pic = AirCombatLink.GuestPicture(runner);
-            if (pic == null || pic.Frames == 0) { _placed = false; return; }
-            if (Event.current.type != EventType.Repaint) { return; }
-            if (_label == null) { _label = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.UpperCenter, wordWrap = false }; }
+            if (!ReferenceEquals(pic, _pic)) { _pic = pic; _placed = false; } // another fight is somewhere else
+            if (pic == null || pic.Frames == 0 || ReferenceEquals(pic, _broken) || Event.current.type != EventType.Repaint) { return; }
+            Matrix4x4 matrix = GUI.matrix;
+            Color color = GUI.color;
+            try { if (OnMap()) { Paint(pic, w, AirPicture.Side(w, h)); } }
+            catch (Exception ex)
+            {
+                _broken = pic; // the rest of the panel is drawn after this
+                GUI.matrix = matrix;
+                GUI.color = color;
+                Log.Exception("air combat view", ex);
+            }
+        }
+
+        /// <summary>This is drawn over everything the game shows, so not while a popup or another screen has buttons there.</summary>
+        internal static bool OnMap()
+        {
+            Artitas.World map = SaveReceiver.MirrorWorld;
+            return MapClock.Shows(map, StrategyUIStates.Geoscape) && !MapClock.Shows(map, StrategyUIStates.Modal)
+                && !MapClock.Shows(map, StrategyUIStates.PauseMenu);
+        }
+
+        private static void Paint(AirPicture pic, float w, float side)
+        {
+            if (_label == null) { _label = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.UpperCenter, wordWrap = false, richText = false }; }
             pic.Step(Time.realtimeSinceStartup);
             float x, z, half;
             if (pic.Bounds(out x, out z, out half))
@@ -33,15 +59,16 @@ namespace X2Coop.AirWatch
             }
             if (!_placed) { return; }
 
-            var box = new Rect((Screen.width / scale - Size) * 0.5f, 130f, Size, Size + Head);
+            var box = new Rect((w - side) * 0.5f, AirPicture.Top, side, side + Head);
             Fill(box, new Color(0.02f, 0.05f, 0.09f, 0.94f));
             _label.normal.textColor = Color.white;
-            GUI.Label(new Rect(box.x, box.y + 4f, Size, 20f), pic.Speed == 0 ? "Air combat, watching the host (paused)" : "Air combat, watching the host", _label);
-            var map = new Rect(box.x, box.y + Head, Size, Size);
+            GUI.Label(new Rect(box.x, box.y + 4f, side, 20f), pic.Speed != 0 ? "Air combat, watching the host"
+                : AirCombatLink.GuestPhase == AirCombatPhase.Deploying ? "Air combat, the host is getting ready" : "Air combat, watching the host (paused)", _label);
+            var map = new Rect(box.x, box.y + Head, side, side);
             for (int i = 1; i < 8; i++)
             {
-                Fill(new Rect(map.x + Size * i / 8f, map.y, 1f, Size), new Color(0.3f, 0.6f, 0.7f, 0.15f));
-                Fill(new Rect(map.x, map.y + Size * i / 8f, Size, 1f), new Color(0.3f, 0.6f, 0.7f, 0.15f));
+                Fill(new Rect(map.x + side * i / 8f, map.y, 1f, side), new Color(0.3f, 0.6f, 0.7f, 0.15f));
+                Fill(new Rect(map.x, map.y + side * i / 8f, side, 1f), new Color(0.3f, 0.6f, 0.7f, 0.15f));
             }
             foreach (AirShotFrame s in pic.Shots)
             {
@@ -68,7 +95,7 @@ namespace X2Coop.AirWatch
 
         private static Vector2 Place(Rect map, float x, float z)
         {
-            return new Vector2(map.center.x + (x - _x) / _half * Size * 0.5f, map.center.y - (z - _z) / _half * Size * 0.5f);
+            return new Vector2(map.center.x + (x - _x) / _half * map.width * 0.5f, map.center.y - (z - _z) / _half * map.width * 0.5f);
         }
 
         private static void Arrow(Vector2 at, float heading, Color c)

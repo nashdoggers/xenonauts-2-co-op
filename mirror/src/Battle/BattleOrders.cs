@@ -529,12 +529,8 @@ namespace X2Coop.Battle
                 }
                 finally { _ordering = false; }
             }
-            if (code == BattleCode.None)
-            {
-                Vote.SetGuest(Vote.Round, false); // still busy after all
-                _nextScan = 0f;
-                return;
-            }
+            if (Vote.Ordered(code)) { _nextScan = 0f; }
+            if (code == BattleCode.None) { return; }
             Reply(peer, o, code, soldier, null, detail);
         }
 
@@ -639,7 +635,11 @@ namespace X2Coop.Battle
             Address from = e.Address().value;
             if (to == from) { return BattleCode.AlreadySo; }
             Board board = _world.GetSystem<GCBoardSystem>().Board;
-            if (board.IsAnySet(to, Pathing.BlockingIfNotCrushable) && !e.GCCombatantMeta().CanCrush(e)) { return BattleCode.NoPath; }
+            // As MovementControlFragment.CanMoveOrPlanPath: refused only where the player sees the tile now. Elsewhere the
+            // soldier walks as far as it can see, and the answer does not give away what stands there.
+            Entity me = Player(_world);
+            bool seen = me.FogOfWar().GetValue(to) && me.FieldOfViewAccumulator().GetValue(to);
+            if (seen && board.IsAnySet(to, Pathing.BlockingIfNotCrushable) && !e.GCCombatantMeta().CanCrush(e)) { return BattleCode.NoPath; }
             Optional<Path<Position>> path = _world.GetSystem<PathingSystem>().PathPosition(e, from, to, adjacentTo: false,
                 ignoreObstaclesInShroud: true, addrToTUCost: default(Optional<Func<Address, float>>), limitToTimeUnits: false);
             if (!path.IsSet || path.Value == null || path.Value.Count <= 1) { return BattleCode.NoPath; }

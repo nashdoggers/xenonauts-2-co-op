@@ -11,7 +11,7 @@ body:
     attributes:
       label: Mod version
       description: It is in the name of the zip you downloaded. Both of you need the same one.
-      placeholder: "0.1.1"
+      placeholder: "0.2.0"
     validations:
       required: true
   - type: dropdown

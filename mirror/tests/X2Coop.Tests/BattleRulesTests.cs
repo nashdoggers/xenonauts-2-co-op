@@ -271,5 +271,23 @@ namespace X2Coop.Tests
             Assert.False(v.Host);
             Assert.False(v.Guest);
         }
+
+        [Fact]
+        public void Vote_AnOrderTakesTheGuestsEndOfTurnBack()
+        {
+            var v = new TurnVote();
+            v.Begin(1);
+            v.SetHost(true);
+            v.SetGuest(1, true);
+            Assert.False(v.Ordered(BattleCode.NoPath)); // refused: nothing happened
+            Assert.False(v.Ordered(BattleCode.AlreadySo));
+            Assert.True(v.MayEnd(true));
+            Assert.True(v.Ordered(BattleCode.Done));    // over at once, such as overwatch
+            Assert.False(v.MayEnd(true));
+            v.SetGuest(1, true);
+            Assert.True(v.Ordered(BattleCode.None));    // running, such as a walk
+            Assert.False(v.MayEnd(true));
+            Assert.True(v.Host);
+        }
     }
 }

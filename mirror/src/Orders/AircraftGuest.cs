@@ -209,6 +209,10 @@ namespace X2Coop.Orders
                 bool on = GUILayout.Toggle(AircraftLink.HostAllows, " Let the guest launch and direct aircraft");
                 if (on != AircraftLink.HostAllows) { AircraftLink.Allow(on); }
                 GUILayout.Label(AircraftLink.HostText ?? "You can always call a squadron home. The guest cannot undo that.");
+                bool watch = GUILayout.Toggle(AirWatch.AirCombatLink.HostAllows, " Let the guest watch air combat");
+                if (watch != AirWatch.AirCombatLink.HostAllows) { AirWatch.AirCombatLink.Allow(watch); }
+                GUILayout.Label(watch ? "The guest sees your fight as a radar picture and cannot touch anything."
+                    : "Off: the guest only reads that you are in a fight.");
                 return;
             }
             AircraftViewMsg v = View;

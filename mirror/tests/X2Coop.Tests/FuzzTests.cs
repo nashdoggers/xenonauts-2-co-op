@@ -374,6 +374,12 @@ namespace X2Coop.Tests
         {
             System.Reflection.Assembly game = typeof(Artitas.World).Assembly;
             Assert.True(TypeGate.MethodOwner(game.GetType("Xenonauts.Strategy.Systems.MissionCompleteRequestSystem")));
+            Type mind = game.GetType("Xenonauts.GroundCombat.Abilities.MindControlAbility");
+            Assert.NotNull(mind);
+            Assert.True(TypeGate.MethodOwner(mind)); // a battle stores a running mind control
+            Type other = game.GetType("Xenonauts.GroundCombat.Abilities.MindControlAttackAbility");
+            Assert.NotNull(other);
+            Assert.False(TypeGate.MethodOwner(other));
             Assert.False(TypeGate.MethodOwner(typeof(System.Diagnostics.Process)));
             Assert.False(TypeGate.MethodOwner(typeof(File)));
             Assert.False(TypeGate.MethodOwner(typeof(Artitas.World)));

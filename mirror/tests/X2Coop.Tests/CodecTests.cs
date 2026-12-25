@@ -388,6 +388,30 @@ namespace X2Coop.Tests
         }
 
         [Fact]
+        public void Zip_AHostTakesOnlyWhatAGuestCanSend()
+        {
+            byte[] report = MsgCodec.Encode(new DriftReportMsg { SessionId = Sid, Data = new int[WireLimits.MaxDriftInts] });
+            Assert.True(report.Length <= Protocol.MaxFromGuest);
+            Assert.Equal(report, WireZip.Unpack(WireZip.Pack(report), Protocol.MaxFromGuest));
+            var bomb = new byte[Protocol.MaxMessageSize]; // about 1 KB on the wire
+            bomb[0] = (byte)MsgType.StateDelta;
+            byte[] wire = WireZip.Pack(bomb);
+            Assert.True(wire.Length < 2048);
+            Assert.True(WireZip.Unpack(wire, Protocol.MaxFromGuest) == null);
+            Assert.Equal(bomb, WireZip.Unpack(wire)); // from a host it is fine
+        }
+
+        [Fact]
+        public void PcName_TheIPv4AddressIsDialled()
+        {
+            System.Net.IPAddress six = System.Net.IPAddress.Parse("fe80::1"), home = System.Net.IPAddress.Parse("192.168.1.20"),
+                open = System.Net.IPAddress.Parse("8.8.8.8");
+            Assert.Equal(home, PeerFilter.Pick(new[] { six, open, home }));
+            Assert.Null(PeerFilter.Pick(new[] { six, open }));
+            Assert.Null(PeerFilter.Pick(new System.Net.IPAddress[0]));
+        }
+
+        [Fact]
         public void ResyncReq_ManualRequest_RoundTrips_PinWireValue()
         {
             Log.Clear();

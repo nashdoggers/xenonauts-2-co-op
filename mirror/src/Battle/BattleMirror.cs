@@ -109,7 +109,7 @@ namespace X2Coop.Battle
         {
             if (!MirrorState.Active || !BattleWatch.IsBattle(__instance.World)
                 || !ReferenceEquals(__instance.World, SaveReceiver.MirrorWorld)) { return true; }
-            __result = BattleClicks.MayEndTurn;
+            __result = BattleClicks.MayEndTurn && !BattleRequests.Squad.GuestReady; // already said yes: a second yes would take it back
             return false;
         }
     }

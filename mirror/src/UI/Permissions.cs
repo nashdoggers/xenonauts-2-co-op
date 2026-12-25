@@ -20,7 +20,8 @@ namespace X2Coop.UI
             get
             {
                 return ResearchLink.HostAllows && EngineeringLink.Allowed && BuildLink.HostAllowed && AircraftLink.HostAllows
-                    && BattleSwitches.Watch && BattleSwitches.Command && TimeLink.GuestMayAll;
+                    && BattleSwitches.Watch && BattleSwitches.Command && TimeLink.GuestMayAll
+                    && AirWatch.AirCombatLink.HostAllows;
             }
         }
 
@@ -33,6 +34,7 @@ namespace X2Coop.UI
             BattleSwitches.SetWatch(true);
             BattleSwitches.SetCommand(true);
             TimeLink.AllowAll();
+            AirWatch.AirCombatLink.Allow(true);
             Log.Info("ui: the host allows the guest everything");
         }
 

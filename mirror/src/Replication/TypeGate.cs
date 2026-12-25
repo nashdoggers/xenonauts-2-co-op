@@ -153,13 +153,15 @@ namespace X2Coop.Replication
 
         /// <summary>
         /// Stored calls bind to a static method by name. The game's missions only store calls to its
-        /// own strategy code, which works on entities; nothing else may be named.
+        /// own strategy code, which works on entities. A battle also stores a running mind control, the
+        /// only ground combat ability the game saves. Nothing else may be named.
         /// </summary>
         internal static bool MethodOwner(Type t)
         {
             string n = t != null ? t.FullName ?? string.Empty : string.Empty;
             return t != null && t.Assembly == typeof(Artitas.World).Assembly && n.IndexOf(".UI.", StringComparison.Ordinal) < 0
-                && (n.StartsWith("Strategy.", StringComparison.Ordinal) || n.StartsWith("Xenonauts.Strategy.", StringComparison.Ordinal));
+                && (n.StartsWith("Strategy.", StringComparison.Ordinal) || n.StartsWith("Xenonauts.Strategy.", StringComparison.Ordinal)
+                    || n == "Xenonauts.GroundCombat.Abilities.MindControlAbility");
         }
 
         private static bool MethodAllowed(string name) { return MethodOwner(fsTypeCache.GetType(name)); }

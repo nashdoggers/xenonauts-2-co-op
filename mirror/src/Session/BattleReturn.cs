@@ -88,6 +88,8 @@ namespace X2Coop.Session
                 _fromBattle = false;
                 if (!SessionHost.HasGuest) { return; }
                 Log.Info("session host: left a battle for the main menu -> ending session");
+                Mirror.GuestExit.Notice("Hosting has stopped, because your game went from a battle to the main menu. To play on together, open a campaign, "
+                    + "press F6 and click Host a game. Your friend then clicks Join.");
                 SessionHost.RequestStop();
             }
         }

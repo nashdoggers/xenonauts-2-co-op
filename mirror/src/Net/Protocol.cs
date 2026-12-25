@@ -45,6 +45,7 @@ namespace X2Coop.Net
         public const int DeltaBudget = MaxPayloadSize + 256; // where a host tick is split; a single larger op goes alone
         /// <summary>With more than this still waiting, the host merges further changes instead of queueing them.</summary>
         public const int MaxWaitingBytes = 32 * 1024;
+        public const int MaxFromGuest = MaxPayloadSize + 256; // what a host takes: a guest's largest message is a drift report of 60 KB
         public const int MaxMessageSize = 1024 * 1024 + 2048; // one op of WireLimits.MaxOpPayloadBytes with its type name
 
         /// <summary>

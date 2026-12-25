@@ -9,13 +9,14 @@ The host streams its campaign to one guest, who sees the geoscape live. The host
 - Always on: text chat (Enter, T in a battle), pings on the map and in a battle (hold G and click), renaming soldiers.
 - Allowed from the start, and the host can switch each off in F6: the guest runs the clock, chooses research, orders workshop projects, builds and hires, launches and directs aircraft, in F6 or with the game's own buttons (each click becomes an order: `ProjectClicks.cs`, `BuildClicks.cs`, `AircraftButtons.cs`, `RenameLink.cs` in `src/Orders`). `-x2coop.allowAll=0` starts with these off (the guest may then only pause and slow the clock).
 - Ground battles, the same: the guest watches the battle on the game's own screen and commands some of the soldiers by clicking (half, or a number the host chooses in F6 or with `-x2coop.battleGuestSoldiers=3`). The start options `-x2coop.battleWatch=0` and `-x2coop.battleOrders=0` set what the two boxes begin as. Left off, the guest waits on the map.
+- On until the host unticks it in F6 under Aircraft: the guest watches the host's air combat as a radar picture (`-x2coop.airWatch=0` makes the box begin unticked).
 - Tested in hidden runs with both copies on one PC, and played between two PCs over Radmin on 25 December 2026 (one ground mission and the world map around it).
 
 ## Changes from upstream
 
 - `src/Session`: bounded join watchdog, so a stalled guest cannot hold the host's clock forever. The deadline is armed before any other work in `QueueOnAccept`.
 - `src/Net/PeerFilter.cs`: the host refuses peers outside loopback, private and link-local IPv4 and Radmin's 26.x range. Traffic is unencrypted and the connect key is public: use a password-protected Radmin network and never forward the port.
-- Version `0.1.1`, so it will not pair with an upstream build. The manifest targets game 7.29.0.
+- Version `0.2.0`, so it will not pair with an upstream build. The manifest targets game 7.29.0.
 - Upstream's journal, plans and deploy scripts are not copied: see the original repository.
 
 ## Build

@@ -215,7 +215,8 @@ namespace X2Coop.Orders
                 changed |= Note(next, s, AircraftKind.Squadron, true, home ? "home" : "out", goal + ", fuel " + fuel + "%");
                 if (!home) { ByEntity[s.ID].GuestRecall = null; }
             }
-            foreach (Entity t in w.RegisterFamily(StrategyArchetypes.OnGeoscapeVisually, null, true))
+            // One list per world, kept by the game. Registering a new one each time would add another for ever.
+            foreach (Entity t in w.FindOrRegisterFamily("X2Coop aircraft targets", () => new Family(StrategyArchetypes.OnGeoscapeVisually)))
             {
                 AircraftKind kind;
                 if (!IsTarget(t, out kind)) { continue; }

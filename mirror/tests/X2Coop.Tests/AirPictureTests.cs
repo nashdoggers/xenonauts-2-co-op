@@ -37,6 +37,32 @@ namespace X2Coop.Tests
         }
 
         [Fact]
+        public void Square_FitsOnTheScreen()
+        {
+            Fits(1920f, 1080f, 520f);
+            Fits(2560f, 1080f, 520f);   // very wide
+            Fits(1280f, 720f, 504f);    // smaller than the layout was drawn for
+            Fits(400f, 1080f, 380f);
+        }
+
+        private static void Fits(float w, float h, float side)
+        {
+            Assert.Equal(side, AirPicture.Side(w, h));
+            Assert.True(side <= w && AirPicture.Top + AirPicture.Head + side <= h);
+        }
+
+        [Fact]
+        public void NewPicture_TakesFramesThatStartOver()
+        {
+            AirPicture first = Picture();
+            Assert.True(first.Add(Frame(500, 50f, 0), 1f));
+            Assert.False(first.Add(Frame(1, 10f, 0), 2f)); // why the link starts a new one for every session
+            AirPicture second = Picture();
+            Assert.True(second.Add(Frame(1, 10f, 0), 2f));
+            Assert.Equal(10f, second.Find(1).X);
+        }
+
+        [Fact]
         public void Heading_TurnsTheShortWay()
         {
             AirPicture p = Picture();

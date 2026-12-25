@@ -43,6 +43,9 @@ namespace X2Coop.UI
         public int SilentSeconds;    // since anything arrived from the other side
         public string Retry;         // guest: a sentence while the mod tries again by itself, else null
         public bool InBattle;        // both see the same battle
+        public bool BattleOpen;      // host: a ground battle is open
+        public bool BattleJoin;      // host: a friend who connects now gets into it
+        public string AirCombat;     // guest: a sentence about the host's air combat, else null
     }
 
     public struct PanelView
@@ -339,6 +342,13 @@ namespace X2Coop.UI
                     break;
 
                 case PanelPhase.HostNoMap:
+                    if (f.BattleOpen)
+                    {
+                        Set(ref v, PanelTone.Busy, PanelActions.Stop, "Hosting on port " + f.Port + ". You are in a battle.",
+                            f.BattleJoin ? "Keep playing. Your friend can join this battle, and gets back in by themselves after a lost connection."
+                                : "Keep playing. Your friend gets in once you are back on the world map.");
+                        break;
+                    }
                     Set(ref v, PanelTone.Busy, PanelActions.Stop, "Hosting on port " + f.Port + ". Now open your campaign.",
                         "Your friend can join when you are on the world map.");
                     break;
@@ -422,6 +432,13 @@ namespace X2Coop.UI
                     Set(ref v, PanelTone.Good, PanelActions.Stop | PanelActions.Reload, "Watching live.",
                         "This is your friend's campaign as it happens. Does something look wrong? Press Reload map.");
                     v.BannerSeconds = 5f;
+                    if (f.AirCombat != null)
+                    {
+                        v.Tone = PanelTone.Busy;
+                        v.Title = f.AirCombat;
+                        v.Help = "The map stands still until your friend is back on it.";
+                        v.BannerSeconds = -1f;
+                    }
                     break;
                 case PanelPhase.HostBusy:
                     if (f.InBattle && (_place == HostPlace.Unknown || _place == HostPlace.Battle))

@@ -90,6 +90,18 @@ namespace X2Coop.Tests
         }
 
         [Fact]
+        public void Host_AloneInABattle_IsNotSentToOpenACampaign()
+        {
+            PanelFacts f = Hosting(onMap: false);
+            f.BattleOpen = f.BattleJoin = true;
+            PanelView v = new CoopPanelState().Describe(f);
+            Check(v, PanelPhase.HostNoMap, "Hosting on port 27960. You are in a battle.", PanelActions.Stop);
+            Assert.Contains("can join this battle", v.Help);
+            f.BattleJoin = false;
+            Assert.Contains("back on the world map", new CoopPanelState().Describe(f).Help);
+        }
+
+        [Fact]
         public void Host_ThroughAWholeSession()
         {
             var s = new CoopPanelState();
@@ -319,6 +331,23 @@ namespace X2Coop.Tests
             Assert.Equal(PanelPhase.CatchingUp, s.Describe(Guest("in-session", GuestMap.Loading)).Phase);
             s.NoteSaveLoaded();
             Assert.Equal(PanelPhase.Live, s.Describe(Guest("in-session", GuestMap.Live)).Phase);
+        }
+
+        [Fact]
+        public void HostsAirCombat_IsToldWhileItLasts_AndHowItEnded()
+        {
+            CoopPanelState s = Joined();
+            s.NoteSaveLoaded();
+            PanelFacts f = Guest("in-session", GuestMap.Live);
+            f.AirCombat = "Host is in air combat";
+            PanelView v = s.Describe(f);
+            Check(v, PanelPhase.Live, "Host is in air combat", PanelActions.Stop | PanelActions.Reload);
+            Assert.True(v.BannerSeconds < 0f); // stays up as long as the map stands still
+            f.AirCombat = "Air combat over: UFO destroyed";
+            Assert.Equal("Air combat over: UFO destroyed", s.Describe(f).Title);
+            f.SilentSeconds = 60;
+            Assert.Equal(PanelPhase.NoAnswer, s.Describe(f).Phase);
+            Assert.Equal("Watching live.", s.Describe(Guest("in-session", GuestMap.Live)).Title);
         }
 
         [Fact]

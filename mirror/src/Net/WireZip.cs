@@ -44,12 +44,12 @@ namespace X2Coop.Net
         }
 
         /// <summary>The original message, or null when the data is damaged or claims too much.</summary>
-        internal static byte[] Unpack(byte[] data)
+        internal static byte[] Unpack(byte[] data, int max = Protocol.MaxMessageSize)
         {
             try
             {
                 int full = BitConverter.ToInt32(data, 1);
-                if (full < 2 || full > Protocol.MaxMessageSize) { return null; }
+                if (full < 2 || full > max) { return null; }
                 var wire = new byte[full];
                 wire[0] = (byte)(data[0] & ~Flag);
                 using (var ms = new MemoryStream(data, HeadBytes, data.Length - HeadBytes, false))

@@ -332,6 +332,16 @@ namespace X2Coop.Net
             return w.CopyData();
         }
 
+        /// <summary>How many more dropped messages are written to the log. The transport allows 50 per start, as anyone in the network can cause them.</summary>
+        internal static int DropLogsLeft = int.MaxValue;
+
+        private static void Drop(string line)
+        {
+            if (DropLogsLeft <= 0) { return; }
+            DropLogsLeft--;
+            Log.Warn(line);
+        }
+
         /// <summary>Envelope+payload decode; see class doc for the drop rules.</summary>
         public static bool TryDecode(byte[] data, Guid expectedSessionId, out NetMessage msg)
         {
@@ -349,13 +359,13 @@ namespace X2Coop.Net
             if (data == null || length < EnvelopeSize || offset < 0 || length > data.Length - offset)
             {
                 drop = DropReason.ShortBuffer;
-                Log.Warn("codec drop: short buffer len=" + length);
+                Drop("codec drop: short buffer len=" + length);
                 return false;
             }
             if (length > Protocol.MaxMessageSize)
             {
                 drop = DropReason.Oversize;
-                Log.Warn("codec drop: oversize len=" + length);
+                Drop("codec drop: oversize len=" + length);
                 return false;
             }
 
@@ -364,7 +374,7 @@ namespace X2Coop.Net
             if (!Factories.TryGetValue(type, out Func<NetMessage> factory))
             {
                 drop = DropReason.UnknownType;
-                Log.Warn("codec drop: unknown msg-type " + typeByte);
+                Drop("codec drop: unknown msg-type " + typeByte);
                 return false;
             }
 
@@ -375,14 +385,14 @@ namespace X2Coop.Net
             if (mr.Failed)
             {
                 drop = DropReason.Malformed;
-                Log.Warn("codec drop: " + type + " bad sessionId field");
+                Drop("codec drop: " + type + " bad sessionId field");
                 return false;
             }
 
             if (sessionId != expectedSessionId && !IsPreSessionAllowed(type, sessionId, expectedSessionId))
             {
                 drop = DropReason.SessionMismatch;
-                Log.Warn("codec drop: " + type + " session=" + ShortId(sessionId)
+                Drop("codec drop: " + type + " session=" + ShortId(sessionId)
                     + " expected=" + ShortId(expectedSessionId));
                 return false;
             }
@@ -398,19 +408,19 @@ namespace X2Coop.Net
                 // MsgReader is designed never to throw; this is belt-and-braces
                 // for future fields (e.g. a Guid ctor edge) - still a drop.
                 drop = DropReason.Malformed;
-                Log.Warn("codec drop: " + type + " threw " + ex.GetType().Name);
+                Drop("codec drop: " + type + " threw " + ex.GetType().Name);
                 return false;
             }
             if (mr.Failed)
             {
                 drop = DropReason.Malformed;
-                Log.Warn("codec drop: " + type + " malformed payload");
+                Drop("codec drop: " + type + " malformed payload");
                 return false;
             }
             if (!reader.EndOfData)
             {
                 drop = DropReason.TrailingBytes;
-                Log.Warn("codec drop: " + type + " trailing=" + reader.AvailableBytes + "B");
+                Drop("codec drop: " + type + " trailing=" + reader.AvailableBytes + "B");
                 return false;
             }
             msg = m;

@@ -10,6 +10,15 @@ namespace X2Coop.AirWatch
     /// </summary>
     public sealed class AirPicture
     {
+        /// <summary>The panel's units: below the banner and the lines under it, with a line of its own on top.</summary>
+        internal const float Top = 180f, Head = 26f, Full = 520f;
+
+        /// <summary>How large the square is on a screen of this size, so that all of it can be seen.</summary>
+        internal static float Side(float width, float height)
+        {
+            return Math.Max(160f, Math.Min(Full, Math.Min(width - 20f, height - Top - Head - 10f)));
+        }
+
         public sealed class Plane
         {
             public int Id;

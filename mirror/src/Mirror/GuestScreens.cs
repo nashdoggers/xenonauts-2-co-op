@@ -117,6 +117,7 @@ namespace X2Coop.Mirror
             new[] { "Xenonauts.Strategy.UI.Components.Inventory.ArmoryItemController", Gear, "OnEndDrag" },
             new[] { "Xenonauts.Strategy.Systems.StrikeTeamSystem", People, "AssignActorToStrikeTeamSlot", "UnAssignActorFromStrikeTeam" },
             new[] { "Xenonauts.Common.UI.Elements.AbstractPauseMenuElement`1[[Xenonauts.Strategy.Systems.StrategyUIStates]]", Other, "SkipTutorial" },
+            new[] { "Xenonauts.Common.UI.Elements.AbstractPauseMenuElement`1[[Xenonauts.UI.GroundCombatUIState]]", Other, "SkipTutorial" },
         };
 
         private static readonly Dictionary<MethodBase, string> ButtonHints = new Dictionary<MethodBase, string>();
@@ -218,6 +219,10 @@ namespace X2Coop.Mirror
             if (Patch(patcher, AccessTools.Method(tips, "MoveToMain"), prefix: nameof(TipsPrefix))) { done++; }
             if (Patch(patcher, AccessTools.Method(tips, "ShowTutorialNotification",
                 new[] { typeof(Common.Content.AssetReference<Template>) }), prefix: nameof(TipsPrefix))) { done++; }
+            // The tutorial's script locks the mouse and keys and lifts that step by step. It cannot run on a copy, so the lock would stay.
+            want += 2;
+            if (Patch(patcher, AccessTools.Method(typeof(GroundCombat.Systems.GCTutorialSystem), "DisableTutorialSystemOnLoad"), prefix: nameof(BattleTutorialPrefix))) { done++; }
+            if (Patch(patcher, AccessTools.Method(typeof(Xenonauts.Strategy.Systems.Tutorials.StrategyTutorialSystem), "BlockInputByDefault"), prefix: nameof(MapTutorialPrefix))) { done++; }
             // A screen that throws while it opens or closes stops the whole campaign view for good.
             want += 2;
             Type fsm = typeof(StrategyUISystem);
@@ -225,6 +230,22 @@ namespace X2Coop.Mirror
             if (Patch(patcher, fsm == null ? null : AccessTools.DeclaredMethod(fsm, "EnterStateListener"), prefix: null, finalizer: nameof(EnterFinalizer))) { done++; }
             if (Patch(patcher, fsm == null ? null : AccessTools.DeclaredMethod(fsm, "ExitStateListener"), prefix: null, finalizer: nameof(ExitFinalizer))) { done++; }
             Log.Info("guest-ui: guarded " + done + "/" + want);
+        }
+
+        /// <summary>The game does the same on every loaded battle that is not a tutorial, before the first turn starts.</summary>
+        private static bool BattleTutorialPrefix(BaseSystem __instance)
+        {
+            if (MirrorState.Mode == MirrorMode.Off) { return true; }
+            __instance.Enabled = false;
+            return false;
+        }
+
+        /// <summary>Only the copy's: a guest who comes from its own tutorial still has to take its own locks off.</summary>
+        private static bool MapTutorialPrefix(BaseSystem __instance)
+        {
+            if (MirrorState.Mode == MirrorMode.Off || !ReferenceEquals(__instance.World, Session.SaveReceiver.MirrorWorld)) { return true; }
+            __instance.Enabled = false;
+            return false;
         }
 
         private static Type ButtonType(string name)

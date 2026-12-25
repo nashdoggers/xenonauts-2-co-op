@@ -316,6 +316,14 @@ namespace X2Coop.Battle
             return true;
         }
 
+        /// <summary>The guest gave an order that runs or was over at once: still busy after all. False for a refused one.</summary>
+        internal bool Ordered(BattleCode code)
+        {
+            if (code != BattleCode.None && code != BattleCode.Done) { return false; }
+            Guest = false;
+            return true;
+        }
+
         /// <summary>A guest without a soldier who can act does not hold up the turn.</summary>
         internal bool MayEnd(bool guestCanAct) { return Host && (Guest || !guestCanAct); }
     }

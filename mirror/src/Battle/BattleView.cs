@@ -52,6 +52,13 @@ namespace X2Coop.Battle
         /// <summary>A change from the host that must not disturb the guest's screen.</summary>
         internal static bool Ignore(Type type, int entity) { return _on && (entity == _camera || Types.Contains(type)); }
 
+        /// <summary>The host's End Turn click marks every soldier that has moved as done, the guest's too. Who is done is each player's own mark.</summary>
+        internal static bool HostsDone(IComponent c)
+        {
+            var s = c as TurnStatusComponent;
+            return _on && s != null && s.IsFinished();
+        }
+
         /// <summary>Not compared between the two PCs in a battle: each has its own.</summary>
         internal static bool Differs(World w, Type type)
         {

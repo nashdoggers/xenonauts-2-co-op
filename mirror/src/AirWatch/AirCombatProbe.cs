@@ -30,7 +30,9 @@ namespace X2Coop.AirWatch
     ///                                                            the game ends it or 60 s pass
     /// -x2coop.airCombatMs=start delay, -x2coop.airCombatFightMs=length of the fight.
     /// -x2coop.airCombatHome=1 uses the campaign's own interceptors, launched from their base.
-    /// Both sides log their state every two seconds.
+    /// -x2coop.airCombatFlip=1 unticks the host's box "Let the guest watch air combat" three seconds
+    /// into each fight and ticks it again three seconds later.
+    /// Both sides log their state every two seconds. The guest closes popups that hide the picture.
     /// </summary>
     internal static class AirCombatProbe
     {
@@ -38,10 +40,10 @@ namespace X2Coop.AirWatch
 
         private static Stage _stage;
         private static int _next;
-        private static float _at, _report, _giveUp;
+        private static float _at, _report, _giveUp, _flipAt;
         private static string _kind;
         private static bool _hit, _shown;
-        private static int _tries;
+        private static int _tries, _flips;
         private static List<Entity> _combatants;
 
         internal static void Tick(Runner runner, float now)
@@ -60,6 +62,11 @@ namespace X2Coop.AirWatch
                     _report = now + 2f;
                     try { Log.Info("air-probe: " + (host ? "host " + _stage : "guest") + " " + Describe(w) + (host ? "" : Seen(runner, now))); }
                     catch (Exception ex) { Log.Exception("air-probe describe", ex); }
+                    if (!host && AirCombatLink.GuestPicture(runner) != null && Session.MapClock.Shows(w, StrategyUIStates.Modal))
+                    {
+                        Log.Info("air-probe: guest closes a popup");
+                        w.HandleTrigger(StrategyUITriggers.Hide);
+                    }
                 }
                 if (host) { Drive(runner, w, plan.Split(','), now); }
             }
@@ -72,7 +79,7 @@ namespace X2Coop.AirWatch
             AirPicture p = AirCombatLink.GuestPicture(runner);
             if (p == null) { return s; }
             p.Step(now);
-            return s + " frames=" + p.Frames + " speed=" + p.Speed + " shots=" + p.Shots.Length + " [" + string.Join(" ", p.Planes.Select(a =>
+            return s + " onMap=" + AirCombatView.OnMap() + " frames=" + p.Frames + " speed=" + p.Speed + " shots=" + p.Shots.Length + " [" + string.Join(" ", p.Planes.Select(a =>
                 a.Id + "@" + a.X.ToString("0") + "," + a.Z.ToString("0") + ":" + a.HitPoints + "/" + a.State).ToArray()) + "]";
         }
 
@@ -97,6 +104,13 @@ namespace X2Coop.AirWatch
                 AccessTools.Method(typeof(StrategyUISystem), "ProcessTriggerQueueStack").Invoke(ui, null);
             }
             Log.Info("air-probe: drained dialogs, ui=" + ui.StateMachine.State + " wanted=" + want);
+        }
+
+        private static void Flip(float now)
+        {
+            if (_flips >= 2 || now < _flipAt || DebugSettings.GetInt("airCombatFlip", 0) == 0) { return; }
+            _flipAt = now + 3f;
+            AirCombatLink.Allow(_flips++ == 1);
         }
 
         private static void StartDirectly(World w)
@@ -166,6 +180,7 @@ namespace X2Coop.AirWatch
                 Go(Stage.Launching, now, 3f);
                 return;
             }
+            if (_stage == Stage.Fighting) { Flip(now); }
             if (_stage == Stage.Done || now < _at) { return; }
             World ac = CombatWorld(w);
             if (_stage == Stage.Launching)
@@ -190,6 +205,8 @@ namespace X2Coop.AirWatch
                 if (_kind == "auto") { if (Driver(w) != null) { Go(Stage.Ending, now, 0f); } return; }
                 if (ac == null || !ac.GetSystem<ACLogicSystem>().StateMachine.IsInState(ACStates.Deploy)) { return; }
                 ac.HandleEvent(new ACChangeSpeedCommand(ACChangeSpeedCommand.Options.SpecifiedSpeed, 2));
+                _flipAt = now + 3f;
+                _flips = 0;
                 Go(Stage.Fighting, now, DebugSettings.GetInt("airCombatFightMs", 10000) / 1000f);
             }
             else if (_stage == Stage.Fighting)

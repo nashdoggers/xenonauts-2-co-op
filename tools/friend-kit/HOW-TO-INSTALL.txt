@@ -57,7 +57,7 @@ PLAY
   every move. The turn ends when both of you have pressed End turn.
 - The host can keep any of this except chat and pings to themselves. Your game then says "Only the host
   can ...", or that part is missing from your F6 window.
-- Air combat: the host flies it. Your map waits and tells you so.
+- Air combat: the host flies it. Your map waits and a radar picture shows you the fight.
 - Your connection drops: wait. The game gets back in by itself, also in the middle of a battle, and
   you get your soldiers back. It can take a minute or two.
 - Something looks wrong on your map: press F6 and click Reload map.

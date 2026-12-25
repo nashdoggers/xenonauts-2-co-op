@@ -902,7 +902,7 @@ namespace X2Coop.Replication
                     + " t=" + op.ComponentType + " - payload failed deserialize");
                 return OpResult.Failed;
             }
-            if (Battle.BattleView.Ignore(t, gid)) { NoopOps++; return OpResult.Noop; }
+            if (Battle.BattleView.Ignore(t, gid) || Battle.BattleView.HostsDone(c)) { NoopOps++; return OpResult.Noop; }
             Entity e = w.EntityManager.GetEntity(gid);
             // The op's ONE direct ApplyComponentMutation is (gid, cid) -
             // consume-once, so even a listener re-mutating the same key

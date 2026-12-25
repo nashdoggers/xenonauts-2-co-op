@@ -59,6 +59,7 @@ namespace X2Coop.Mirror
             HostOnly(patcher, typeof(GeoscapeAirTheaterOfWarSystem), "OnTargetEscaped");
             HostOnly(patcher, typeof(GeoscapeAirTheaterOfWarSystem), "OnTargetCrashed");
             HostOnly(patcher, typeof(GeoscapeAirTheaterOfWarSystem), "OnTargetLanded");
+            HostOnly(patcher, typeof(XenonautAircraftSystem), "OnTargetUndetected"); // the same patrol order, when the radar loses the target
             // Both: a mark that is never worked off would stay in the world.
             HostOnly(patcher, typeof(BuildingsManagementSystem), "MarkNeighboursAndSelfToRecalculateAdjacencyEffects");
             HostOnly(patcher, typeof(BuildingsManagementSystem), "UpdateAdjacencyEffects");

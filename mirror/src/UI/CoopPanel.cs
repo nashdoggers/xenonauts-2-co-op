@@ -199,6 +199,8 @@ namespace X2Coop.UI
                 f.HasGuest = SessionHost.HasGuest;
                 f.HostSending = Mirror.MirrorState.HostJoinFreeze;
                 f.InBattle = Battle.BattleWatch.Streaming;
+                f.BattleOpen = !f.OnMap && Battle.BattleWatch.Current != null;
+                f.BattleJoin = f.BattleOpen && Battle.BattleWatch.Enabled;
             }
             else if (f.Role == PanelRole.Guest)
             {
@@ -212,6 +214,7 @@ namespace X2Coop.UI
                 f.SaveRefused = SessionClient.SaveRefused;
                 f.Retry = Rejoin.Shown ? Rejoin.Text : null;
                 f.InBattle = Battle.BattleMirror.Watching;
+                f.AirCombat = AirWatch.AirCombatLink.GuestText(_runner);
             }
             return f;
         }
@@ -278,7 +281,7 @@ namespace X2Coop.UI
                 GUI.skin = _skin;
                 DrawStrip();
                 DrawBanner(w);
-                if (_view.Phase == PanelPhase.Live) { AirWatch.AirCombatView.Draw(_runner, scale); }
+                if (_view.Phase == PanelPhase.Live) { AirWatch.AirCombatView.Draw(_runner, w, h); }
                 Orders.TimeLink.DrawOverlay(scale, _bannerStyle);
                 if (_visible) { DrawWindowFrame(w, h); }
                 else if (Typing) { GUIUtility.keyboardControl = 0; Typing = false; }

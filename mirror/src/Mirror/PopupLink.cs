@@ -197,7 +197,17 @@ namespace X2Coop.Mirror
             States state;
             object about = About(command, out state);
             World world = ScreenGuard.StrategyWorld;
-            if (about == null || world == null || Key(state, about) == null) { return; }
+            if (about == null || world == null) { return; }
+            if (state == States.GeoBaseDefence)
+            {
+                // The window is the host's. The same one opens when the air defences have shot the ship down.
+                if (GuestThere && !MirrorState.HostJoinFreeze)
+                {
+                    Send(new ShowPopupMsg { Number = ++_number, Kind = PopupKind.Text, Title = BaseTitle, Text = BaseText });
+                }
+                return;
+            }
+            if (Key(state, about) == null) { return; }
             var popup = new Popup { Number = ++_number, State = state, About = about, World = world };
             Recent.Add(popup);
             if (Recent.Count > MostRecent) { Recent.RemoveAt(0); }
@@ -205,6 +215,10 @@ namespace X2Coop.Mirror
             if (state == States.GroundMissionInfoAny && !News(world, ((ActivityUIParameters)about).Activity)) { return; }
             Send(popup);
         }
+
+        private const string BaseTitle = "Aliens at one of your bases";
+        private const string BaseText = "An alien ship has reached one of your bases. Your friend sees the air defence report and decides what happens next. "
+            + "If the ship got through, a base with no soldiers is lost.";
 
         /// <summary>The game opens this window for a new mission and for a click on its icon. Only the first is news.</summary>
         private static bool News(World world, Entity step)
@@ -466,6 +480,8 @@ namespace X2Coop.Mirror
         private enum Stage : byte { Waiting = 0, Screens = 1, Box = 2 }
         private static CampaignEndMsg _over;
         private static int _overNumber;
+        /// <summary>Guest: how the campaign ended, while it is still being told; else null.</summary>
+        internal static string Ending { get { return _over == null ? null : _over.Won ? "The campaign is won." : "The campaign is lost."; } }
         private static Stage _stage;
         private static bool _starting, _started;
         private static GUIStyle _style;

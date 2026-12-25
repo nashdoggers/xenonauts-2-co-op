@@ -25,7 +25,7 @@ rem The mod is enabled only in this folder's profile. Rewritten each time in cas
 powershell.exe -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $d=Join-Path $env:CC_PROFILE 'Settings'; [void][IO.Directory]::CreateDirectory($d); $j=@{Packs=@(@{UID='@UID@';Path=$env:CC_PACK.Replace('\','/');Enabled=$true},@{UID='7409d306-8813-4ae2-b2e2-8e94d4dc39f1';Path='xenonauts';Enabled=$true})} | ConvertTo-Json -Depth 4; [IO.File]::WriteAllText((Join-Path $d 'contentpacks.json'),$j,(New-Object Text.UTF8Encoding $false))"
 if errorlevel 1 goto :profile
 rem Keep the last game log: the game overwrites it, and it is the only record of a crash.
-if exist "%CC_PROFILE%\Player.log" move /y "%CC_PROFILE%\Player.log" "%CC_PROFILE%\Player-previous.log" >nul
+if exist "%CC_PROFILE%\Player.log" move /y "%CC_PROFILE%\Player.log" "%CC_PROFILE%\Player-prev.log" >nul
 echo Starting Xenonauts 2 through Steam.
 echo If Steam asks about launching with custom arguments, choose Continue.
 start "" "%CC_STEAM%" -applaunch 538030 "-localGameFolder=%CC_PROFILE%" -startScreen=MainMenu -x2coop.secondBase=1 -logFile "%CC_PROFILE%\Player.log"

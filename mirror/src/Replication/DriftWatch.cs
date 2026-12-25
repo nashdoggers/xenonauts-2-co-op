@@ -224,6 +224,7 @@ namespace X2Coop.Replication
         {
             // The guest just loaded the host's save: old findings are void.
             _suspects.Clear();
+            _left.Clear();
             _flying = false;
             _cursor = _retries = 0;
             _passAt = 0;

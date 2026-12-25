@@ -626,6 +626,13 @@ namespace X2Coop.Session
         private static void StartLoad(Runner runner, string path)
         {
             _heldFile = null;
+            if (!_copyLoaded && (ScreenGuard.StrategyWorld != null
+                || Xenonauts.XenonautsMain.Instance.ScreenManager.CurrentScreen == Xenonauts.GameScreens.GroundCombat))
+            {
+                Log.Warn("save receiver: the guest's own campaign is open - not loading over it, leaving");
+                SessionClient.LeaveOwnCampaignOpen();
+                return;
+            }
             Log.Info("save receiver: wrote " + path
                 + " -> MirrorMode=PendingActivate, LoadGame");
             MirrorState.Mode = MirrorMode.PendingActivate;

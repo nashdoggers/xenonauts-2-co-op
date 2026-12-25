@@ -31,6 +31,7 @@ namespace X2Coop.Mirror
     {
         private const int LostHoldMs = 20000;     // time for a rejoin before the view is dropped
         private const int HostEndedHoldMs = 6000; // time to read the message
+        private const int EndingHoldMs = 60000;   // and the end of the campaign
         private const int RetryMs = 5000;         // the game refuses a screen change during another
         private const int NoticeMs = 15000;
 
@@ -38,6 +39,7 @@ namespace X2Coop.Mirror
         private static readonly Stopwatch Asked = new Stopwatch();
         private static readonly Stopwatch NoticeAge = new Stopwatch();
         private static ExitReason _reason;
+        private static string _ending; // the host left while the guest was looking at how the campaign ended
         private static string _notice;
         private static GUIStyle _style;
 
@@ -46,6 +48,7 @@ namespace X2Coop.Mirror
         {
             if (MirrorState.Mode == MirrorMode.Ended) { return; } // a failed rejoin changes nothing
             _reason = reason;
+            _ending = reason == ExitReason.HostEnded ? PopupLink.Ending : null;
             Notice(Why() + " Your own saves have not been changed.");
         }
 
@@ -63,7 +66,7 @@ namespace X2Coop.Mirror
             get
             {
                 int def = _reason == ExitReason.Left || _reason == ExitReason.CampaignOver ? 0
-                    : _reason == ExitReason.HostEnded ? HostEndedHoldMs : LostHoldMs;
+                    : _ending != null ? EndingHoldMs : _reason == ExitReason.HostEnded ? HostEndedHoldMs : LostHoldMs;
                 return DebugSettings.GetInt("exitHoldMs", def);
             }
         }
@@ -115,10 +118,12 @@ namespace X2Coop.Mirror
             if (ScreenGuard.StrategyWorld == null
                 && (sm == null || sm.CurrentScreen != GameScreens.GroundCombat)) { return true; }
             Log.Warn("guest exit: join refused, the guest's own campaign is open");
-            Notice("Save your campaign and go to the main menu before you join. "
-                + "Joining opens the host's campaign over it.");
+            Notice(OwnCampaignText);
             return false;
         }
+
+        internal const string OwnCampaignText = "Save your campaign and go to the main menu before you join. "
+            + "Joining opens the host's campaign over it.";
 
         /// <summary>A save, load, delete or new-game action of the player was refused.</summary>
         internal static void NoteBlocked()
@@ -154,7 +159,8 @@ namespace X2Coop.Mirror
 
         private static string Why()
         {
-            return _reason == ExitReason.HostEnded ? "The host ended the co-op session."
+            return _ending != null ? _ending + " The host has left, and the co-op session is over."
+                : _reason == ExitReason.HostEnded ? "The host ended the co-op session."
                 : _reason == ExitReason.Left ? "You left the co-op session."
                 : _reason == ExitReason.CampaignOver ? "The host's campaign is over, and so is the co-op session."
                 : "The connection to the host was lost.";
