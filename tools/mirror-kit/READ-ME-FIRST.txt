@@ -1,0 +1,160 @@
+XENONAUTS 2 CO-OP - FOR THE HOST (version @VERSION@)
+Are you the one who joins? Then you want the other zip, with FRIEND in its name.
+By Nash Doggers. Based on the mod by chuanman2707, used with permission:
+https://github.com/chuanman2707/Xenonauts-2-Multiplayer
+Unofficial: not made or supported by Goldhawk Interactive.
+
+The HOST plays a campaign. The GUEST is your friend, who sees your world map live and can help run it.
+The guest can chat, ping, run the clock, choose research, order gear, build, hire, rename soldiers,
+send aircraft, and command some of the soldiers in ground battles. All of it is allowed from the
+start; with F6 the host can switch off everything except chat, pings and renaming soldiers.
+This is an early test version. The host's own campaigns are never touched, but expect bugs.
+
+YOUR CO-OP CAMPAIGN IS SAVED INSIDE THIS FOLDER, in Profile\Saves. Do not delete the folder.
+For a backup, copy the Saves folder to another place.
+New version: extract it, then copy the Saves folder from the old Profile folder into the new Profile
+folder. Delete the old folder only when your campaign loads in the new version.
+
+BOTH PLAYERS NEED
+- Xenonauts 2 version 7.29.0 on Steam (Windows), set to the same language
+- The same version of the mod, @VERSION@, and no other mods
+- Radmin VPN, free, from www.radmin-vpn.com.
+  Host: open it, click Network, Create network, and choose a name and a password. Tell your friend both.
+  Friend: click Network, Join network, and type the same name and password.
+  The host's Radmin address is at the top of the host's Radmin window: four numbers that start with 26.
+  The host sends it to the friend and to nobody else.
+  On the same home network it also works without Radmin: use the host's home address (often 192.168.x.x).
+  Then ignore what Check-Connection says about Radmin.
+The game itself asks for no password: anyone in the same Radmin or home network can join while you host.
+Share that network only with your friend.
+
+The friend's zip has nothing to run, only a folder to copy (its HOW-TO-INSTALL.txt says how). If your
+friend uses it, leave out STEP 3. A friend may also use this zip and follow every step.
+
+STEP 1 - INSTALL
+1. Right-click the zip, choose Properties. If there is an "Unblock" box, tick it and click OK.
+   Only do this for the zip you downloaded from github.com/nashdoggers/chungus-xenonauts-2-coop.
+2. Right-click the zip, choose Extract All, and type C:\X2Coop as the folder.
+3. Close Xenonauts 2. Open Steam and sign in.
+4. Open C:\X2Coop, then the folder inside it, and double-click Check-Connection.cmd. Type H and press
+   Enter. It changes nothing on your PC. Do what the red lines say, then check again.
+   If a blue window says "Windows protected your PC", click More info, then Run anyway. If a window says
+   the publisher could not be verified, click Run. Windows says this about small mods it does not know.
+   The same can happen with Start-Coop-Test.cmd in step 6.
+   If it says WAITING FOR YOUR FRIEND and your friend has the Friend zip, press any key.
+5. If you both use this zip: read your "Kit code" to each other. It must be the same.
+   Close the window before you go on.
+
+STEP 2 - HOST
+6. Double-click Start-Coop-Test.cmd. If Steam asks about custom arguments, choose Continue.
+   If Steam mentions a cloud save conflict, click Cancel. That is about your own campaigns, not this mod.
+   Start Xenonauts 2 once with Play in Steam, answer the question there, quit, and do step 6 again.
+   The game looks brand new, and its settings may be back to the start. That is normal: your own campaigns
+   and settings are not used or changed. Check that the language is the same as your friend's.
+7. The game first shows a "Crash Analytics" notice: click Understood.
+   At the main menu, "Co-op: Not connected." must be at the top left.
+   NO SUCH LINE: quit the game. Make sure you started it with Start-Coop-Test.cmd and not from Steam. Then
+   run Check-Connection.cmd, type H and do what the red lines say. Still nothing: ask at
+   github.com/nashdoggers/chungus-xenonauts-2-coop/issues
+8. Click New Game, untick Tutorial, then Begin Campaign. If the game asks about the tutorial again, skip it:
+   a tutorial campaign gets no second base, and its tips keep interrupting.
+   Place the first base. The window of the first mission opens, and more may follow: close them, the
+   mission stays on the map. The game then asks for a second place: that is your friend's base, free,
+   with the same buildings, people and aircraft. Stay on the world map.
+   (No question, or skipped with a right click? F6, "Second base", offers it while you have only
+   one, also in an older campaign, but not in a tutorial one.)
+   Played before? Click Load Game instead and open your save.
+9. Press F6 and click Host a game. If Windows asks a question, click Allow. It can hide behind the
+   game: press Alt+Tab to look. The line at the top left must now say
+   "Co-op: Waiting for a friend on port 27960."
+
+STEP 3 - GUEST, only with this zip, before starting the game
+10. Run Check-Connection.cmd again, type J, then the host's Radmin address. Wait for PASS.
+    No PASS: do what it says. Do not go on until it passes.
+    On the same home network without Radmin: skip this step.
+
+STEP 4 - PLAY
+11. Guest: start the game (with this zip: steps 6 and 7), press F6, type the host's Radmin address
+    and click Join.
+    The address then shows as ********. That is normal.
+12. The host's clock stops while the guest loads, for a minute or two. The guest's game may stand
+    still for a while. Then the guest's line says "Co-op: Watching live."
+13. Host: let time run. The guest's date, money and aircraft should follow yours.
+    IMPORTANT: play the opening mission at ATLAS Base before anything else. If nobody plays it within
+    three days of game time, the campaign is lost for both of you. If you lose the mission, the campaign
+    is probably over too. So save on the world map before you start it (an Iron Man campaign saves
+    itself and cannot be saved by hand). Read steps 15 and 18 first.
+14. Both: press Enter to chat. Hold G and click the map to ping a place.
+    In a battle, T opens the chat, and G and a click ping a tile, a door or an alien.
+15. Host: there is nothing to tick. Your friend may do everything from the start: research, projects,
+    building, hiring, aircraft, the clock, and commanding soldiers. To keep something to yourself once
+    your friend is connected: press F6, click a heading such as Research or Battle to open it, and untick
+    the box. The clock has a button instead: open "Time" and press "Guest may: ...".
+    "Allow everything" switches it all on again.
+    Before a mission, "Fewer" and "More" under "Battle" choose how many soldiers the guest gets. Bring a
+    few extra on the dropship if you want to keep your usual squad.
+    Research: switching to another project cancels the running one and its progress is lost. Ask each
+    other first.
+16. Guest: your screens open at your own base, if the host placed one. The small base plans on those
+    screens switch to the other base; rest the mouse on one to see its name.
+    Use the game's own screens, as in a campaign of your own. Start and switch research; order
+    workshop projects, raise their number and move them up or down; pick a building in the base's list
+    and place it; hire soldiers, scientists and engineers; click a UFO, a crash site or a squadron on the
+    map to launch, send, patrol and call home. The F6 window can do the same.
+    An order takes a moment, because the host's game carries it out.
+    Only the host can equip soldiers, sell, move people or items, buy or move aircraft, place bases, cancel a
+    project or lower its number, demolish, dismiss people, choose crews, start air battles and start missions.
+17. Guest: if your game closes or you leave, do step 11 again. You come back to the same campaign.
+18. A ground mission: the host starts it and places the soldiers as usual. The guest's game then loads
+    the battle, which takes about as long as loading a save. The guest gets half of the soldiers, or
+    as many as the host chose. The line at the top tells the guest which ones.
+    Soldiers that are not yours carry a tag, FRIEND or HOST, and do not take your clicks.
+    To take one back or give one away, the host presses F6 and then the name under "Battle".
+    Guest: click a soldier, then the ground or an enemy, as in a normal battle. An order takes a
+    moment, because the host's game carries it out. A double click on the ground stops a walk.
+    The pack button opens a list of what the soldier carries and what lies at their feet.
+    Only the host can abort the mission.
+    The turn ends when both of you have pressed End turn (the host alone, if no guest soldier can act).
+    Under F6, "Battle" the host can change who has which soldier and, after pressing End turn, click
+    "End turn without waiting". After the mission both of you are back on the map.
+    Air combat: the host flies it. The guest's map waits until it is over.
+19. Host, at the end: go back to the world map and save. Iron Man campaign: use the game's own Save and
+    Quit in the Esc menu; closing the window loses everything since the last automatic save. Any other
+    campaign: save by hand, press F6, click Stop hosting, then quit the game.
+    The guest's game goes back to its main menu by itself.
+
+NEXT TIME
+20. Host: start with Start-Coop-Test.cmd again, not with Play in Steam: the co-op campaign is only there.
+    Click Load Game (not New Game), open your save, press F6 and click Host a game.
+21. Guest: start the game as before, press F6, type the address and click Join. Only the host has the save.
+
+IF SOMETHING GOES WRONG
+- Something looks wrong on the guest's map: guest, press F6 and click Reload map.
+- "Catching up with your friend": wait. It takes about as long as loading a save.
+- "Your friend is in the main menu", "... is loading a mission", "... is in the mission" and the like:
+  wait. Your game follows by itself.
+- The battle looks wrong or stuck for the guest: guest, click Leave. The host can fight on alone.
+- "The host is not answering yet. Trying again...": wait, the game keeps trying by itself. If it goes on
+  for minutes, the host clicks Stop hosting and hosts again, and the guest clicks Join.
+- "The host already has a guest" on the guest's screen, or "Another player tried to join, but only one
+  friend can" on the host's: after a lost connection, just wait. The guest's game keeps trying and gets in
+  within a minute.
+- The guest's connection drops: the guest's game gets back in by itself, also in the middle of a
+  battle if the host lets the guest watch battles. Give it a minute or two.
+- The host's game closes or crashes: host, start Start-Coop-Test.cmd again, click Load Game, open the
+  newest save, press F6 and click Host a game. The guest's game keeps trying for about ten minutes; after
+  that, click Join again.
+- The guest's date has stopped: the host probably has a report or mission window open.
+- The guest cannot connect, or a version or pack message: check that you both have version @VERSION@.
+  The host can run Check-Connection.cmd again.
+Do not turn the firewall off or forward ports on your router.
+
+AFTERWARDS
+Found a bug? Say what you both saw, and when, at github.com/nashdoggers/chungus-xenonauts-2-coop/issues
+The host's log is Profile\Logs\x2coop-<number>.log in this folder. Read it before you post it.
+New versions are at github.com/nashdoggers/chungus-xenonauts-2-coop/releases
+While connected, the guest's mod sends its own error and status lines to the host's PC, and to nobody
+else. After a crash it also sends the end of its last log and the game's crash lines. Windows name, PC
+name, e-mail and network addresses are taken out first. Guest, to switch it off: untick "Send problem
+reports to the host" in the F6 window before you join. It stays off until you tick it again.
+Do not post pictures of the Check-Connection window: it shows your Radmin address.

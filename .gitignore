@@ -1,0 +1,24 @@
+# Compiled output, IDE state and per-developer data
+[Bb]in/
+[Oo]bj/
+artifacts/
+.vs/
+.idea/
+*.user
+*.suo
+*.userprefs
+TestResults/
+.DS_Store
+# Game binaries, saves, local packs and private machine settings are never source.
+*.dll
+*.exe
+*.pdb
+*.sav
+*.save
+*.log
+*.nupkg
+*.snupkg
+*.tmp
+local.settings.*
+.env
+*.zip

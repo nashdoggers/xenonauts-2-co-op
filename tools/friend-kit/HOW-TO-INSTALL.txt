@@ -1,0 +1,82 @@
+XENONAUTS 2 CO-OP - FOR THE FRIEND WHO JOINS (version @VERSION@)
+By Nash Doggers. Based on the mod by chuanman2707, used with permission:
+https://github.com/chuanman2707/Xenonauts-2-Multiplayer
+Unofficial: not made or supported by Goldhawk Interactive.
+
+There is nothing to run. You copy one folder and tick one box in the game.
+You need Xenonauts 2 version 7.29.0 (it says so at the bottom left of the main menu), set to the same
+language as the host's game, and the same version of this mod as the host: @VERSION@. When the host gets a
+new version, you need the new one too.
+You also need Radmin VPN, free, from www.radmin-vpn.com. The host makes a network in it and tells you its
+name and password. You click Network, Join network, and type them. The host also tells you their Radmin
+address: four numbers that start with 26.
+On the same home network it also works without Radmin: use the host's home address (often 192.168.x.x).
+
+INSTALL, once
+1. Start Xenonauts 2 from Steam as usual. On the main menu, click SAVE FOLDER on the right.
+   A folder opens. Leave it open and close the game.
+2. Open this zip and drag the "Mods" folder into that folder. If Windows asks, let it merge or replace.
+   If Windows warns that files from the internet can be harmful, it means the mod's own file. Go on only if
+   you downloaded this zip from github.com/nashdoggers/chungus-xenonauts-2-coop or got it from your host.
+3. Start the game again. Click MODS on the main menu, find "Chungus X2 Co-op", switch it on and
+   apply. Switch any other mods off: you both need the same ones. Write down which, and switch them on
+   again before you play a campaign of your own that uses them. Restart when the game asks.
+4. The top left of the main menu now says "Co-op: Not connected."
+   Not in the list, or no such line? The folder is in the wrong place. Click SAVE FOLDER again: "Mods"
+   must be right there, beside "Saves", with "x2coop" inside it. Then start the game again.
+
+JOIN
+5. Wait until the host says they are on the world map and have clicked Host a game.
+6. Press F6, type the host's Radmin address and click Join.
+   If Windows asks whether Xenonauts 2 may use the network, click Allow. That is the co-op connection.
+   The question can hide behind the game: press Alt+Tab to look.
+   Loading takes a minute or two, and the game may stand still for a while.
+   Then the top left says "Co-op: Watching live."
+   Cannot connect? Check that Radmin VPN is on, that you see each other online in it, that the address is
+   right, and that the host has clicked Host a game.
+   A message about versions or mods: you both need version @VERSION@ and no other mods.
+
+PLAY
+- Enter: chat. Hold G and click the map: point at a place. In a battle: T to chat, G and click to point.
+- You can have a base of your own: in a new campaign the game asks the host to place one for you, free, with
+  buildings, people and aircraft. Your base screens open there. The small base plans on those screens take
+  you to the host's base and back; rest the mouse on one to see its name. Money and research are shared.
+- Use the game's own screens, as in a campaign of your own: start and switch research; order workshop
+  projects, raise their number and move them up or down; pick a building in the base's list and place it;
+  hire soldiers, scientists and engineers; click a UFO, a crash site or a squadron on the map to launch,
+  send, patrol and call home. The F6 window can do the same. An order takes a moment, because the host's
+  game carries it out.
+  Only the host can equip soldiers, sell, move people or items, buy or move aircraft, place bases, cancel a
+  project or lower its number, demolish, dismiss people, choose crews, start air battles and start missions.
+- Research: switching to another project cancels the running one and its progress is lost. Ask each
+  other first.
+- Ground battles: your game loads the battle and you get some of the
+  soldiers. The line at the top says which ones; the host's carry a HOST tag. Click a soldier, then
+  the ground or an enemy, as in a normal battle. A double click on the ground stops a walk. The pack
+  button opens a list of what your soldier carries and what lies at their feet, with a button for
+  every move. The turn ends when both of you have pressed End turn.
+- The host can keep any of this except chat and pings to themselves. Your game then says "Only the host
+  can ...", or that part is missing from your F6 window.
+- Air combat: the host flies it. Your map waits and tells you so.
+- Your connection drops: wait. The game gets back in by itself, also in the middle of a battle, and
+  you get your soldiers back. It can take a minute or two.
+- Something looks wrong on your map: press F6 and click Reload map.
+- To stop: press F6 and click Leave. When the host stops, your game goes back to the main menu by itself.
+- You cannot save in the host's game, and you do not need to: the campaign is saved on the host's PC.
+  Next time, start the game, press F6, type the address again and click Join.
+
+PROBLEM REPORTS
+While you are in the host's game, the mod tells the host's PC what went wrong on yours, so you never
+have to send files. It sends the co-op mod's own error and status lines. After a crash, your next join
+also sends the end of the mod's last log and the crash lines of the game's log. Your Windows name,
+PC name, e-mail and network addresses are taken out first. It goes to the host you join, nowhere else.
+To switch it off, press F6 and untick "Send problem reports to the host" before you join. It stays
+off until you tick it again.
+
+YOUR OWN CAMPAIGNS
+They stay as they are: the mod blocks saving while you are in the host's game.
+This is still a test version. To be extra safe, copy the "Saves" folder from step 1 first.
+To remove the mod, switch it off in MODS, or delete the "x2coop" folder inside "Mods".
+
+Found a bug? Say what you both saw, and when, at github.com/nashdoggers/chungus-xenonauts-2-coop/issues
+New versions are at github.com/nashdoggers/chungus-xenonauts-2-coop/releases
