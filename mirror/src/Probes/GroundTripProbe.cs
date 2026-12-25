@@ -181,6 +181,7 @@ namespace X2Coop.Probes
                     return;
                 case "loading":
                     if (sm.CurrentScreen != GameScreens.GroundCombat || Phase(w) == "-" || Phase(w) == "?") { Accept(); return; }
+                    if (PhotoProbe.On && PhotoProbe.ReadOn(w)) { return; } // a mission may open with a conversation
                     if (!w.GetSystem<GroundCombatLogicSystem>().IsInPhase(GCPhases.DEPLOY_CONTROL)
                         && !w.GetSystem<GroundCombatLogicSystem>().IsInPhase(GCPhases.TURN_CONTROL)) { Accept(); return; }
                     Go("deploy");
@@ -195,6 +196,7 @@ namespace X2Coop.Probes
                         w.GetSystem<GroundCombatUIStateSystem>().PlayerPassDeployment();
                         return;
                     }
+                    if (PhotoProbe.On && PhotoProbe.ReadOn(w)) { return; }
                     if (logic.IsInPhase(GCPhases.TURN_CONTROL)
                         && w.GetSystem<GroundCombatUIStateSystem>().CanEndTurn(w, Me(w))) { Go("battle"); }
                     return;
@@ -204,7 +206,7 @@ namespace X2Coop.Probes
                     if (_trip == 0 && Battle.BattleWatch.Enabled && !_played)
                     {
                         _next = now + 0.25f;
-                        _played = BattleWatchProbe.TurnScript(w, Me(w));
+                        _played = PhotoProbe.On ? Photo(w) : BattleWatchProbe.TurnScript(w, Me(w));
                         _since = now;
                         return;
                     }
@@ -261,6 +263,15 @@ namespace X2Coop.Probes
                     Replication.WorldHash.RequestNow(runner, "trip");
                     return;
             }
+        }
+
+        private static IEnumerator<bool> _photo;
+
+        private static bool Photo(World w)
+        {
+            if (PhotoProbe.ReadOn(w)) { return false; }
+            if (_photo == null) { _photo = PhotoProbe.HostScene(w, Me(w)).GetEnumerator(); }
+            return !_photo.MoveNext();
         }
 
         private static void Stop(string why)
@@ -346,8 +357,15 @@ namespace X2Coop.Probes
         {
             string name = DebugSettings.Get("groundTripMission") ?? "ambush^tier1";
             var def = StrategyConstants.MISSION_DEFINITIONS.Find(name);
+            if (PhotoProbe.On) { Log.Info("trip: missions of the game: " + Names()); }
             Log.Info("trip: mission " + name + " found=" + (def != null && def.Exists()));
             w.QueueEvent(new CreateMissionRequest { DefinitionRef = def, AutoStart = true });
+        }
+
+        private static string Names()
+        {
+            try { return string.Join(" ", StrategyConstants.MISSION_DEFINITIONS.FileNames.Select(k => k.ToString()).ToArray()); }
+            catch (Exception ex) { return StrategyConstants.MISSION_DEFINITIONS.GetType() + " " + ex.Message; }
         }
 
         // A new campaign has no base (and so no usable dropship) until one is built: use buildBaseMs.

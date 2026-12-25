@@ -33,7 +33,7 @@ friend uses it, leave out STEP 3. A friend may also use this zip and follow ever
 
 STEP 1 - INSTALL
 1. Right-click the zip, choose Properties. If there is an "Unblock" box, tick it and click OK.
-   Only do this for the zip you downloaded from github.com/nashdoggers/chungus-xenonauts-2-coop.
+   Only do this for the zip you downloaded from github.com/nashdoggers/xenonauts-2-co-op.
 2. Right-click the zip, choose Extract All, and type C:\X2Coop as the folder.
 3. Close Xenonauts 2. Open Steam and sign in.
 4. Open C:\X2Coop, then the folder inside it, and double-click Check-Connection.cmd. Type H and press
@@ -55,7 +55,7 @@ STEP 2 - HOST
    At the main menu, "Co-op: Not connected." must be at the top left.
    NO SUCH LINE: quit the game. Make sure you started it with Start-Coop-Test.cmd and not from Steam. Then
    run Check-Connection.cmd, type H and do what the red lines say. Still nothing: ask at
-   github.com/nashdoggers/chungus-xenonauts-2-coop/issues
+   github.com/nashdoggers/xenonauts-2-co-op/issues
 8. Click New Game, untick Tutorial, then Begin Campaign. If the game asks about the tutorial again, skip it:
    a tutorial campaign gets no second base, and its tips keep interrupting.
    Place the first base. The window of the first mission opens, and more may follow: close them, the
@@ -150,9 +150,9 @@ IF SOMETHING GOES WRONG
 Do not turn the firewall off or forward ports on your router.
 
 AFTERWARDS
-Found a bug? Say what you both saw, and when, at github.com/nashdoggers/chungus-xenonauts-2-coop/issues
+Found a bug? Say what you both saw, and when, at github.com/nashdoggers/xenonauts-2-co-op/issues
 The host's log is Profile\Logs\x2coop-<number>.log in this folder. Read it before you post it.
-New versions are at github.com/nashdoggers/chungus-xenonauts-2-coop/releases
+New versions are at github.com/nashdoggers/xenonauts-2-co-op/releases
 While connected, the guest's mod sends its own error and status lines to the host's PC, and to nobody
 else. After a crash it also sends the end of its last log and the game's crash lines. Windows name, PC
 name, e-mail and network addresses are taken out first. Guest, to switch it off: untick "Send problem

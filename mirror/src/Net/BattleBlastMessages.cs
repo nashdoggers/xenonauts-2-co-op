@@ -1,4 +1,4 @@
-// Chungus integration: Nash Doggers. Not part of the upstream mod.
+// Xenonauts 2 Co-op: Nash Doggers. Not part of the upstream mod.
 namespace X2Coop.Net
 {
     public enum BattleBlastKind : byte

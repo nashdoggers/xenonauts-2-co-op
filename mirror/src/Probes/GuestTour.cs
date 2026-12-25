@@ -1,5 +1,5 @@
 #if X2COOP_PROBES
-// Chungus integration: Nash Doggers. Test builds only.
+// Xenonauts 2 Co-op: Nash Doggers. Test builds only.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -25,7 +25,7 @@ namespace X2Coop.Probes
     /// </summary>
     internal static class GuestTour
     {
-        private static readonly States[] Screens =
+        internal static readonly States[] Screens =
         {
             States.GeoscapeMain, States.MainBase, States.ResearchQueue, States.ResearchRecruit, States.ResearchTransfer,
             States.EngineeringQueue, States.EngineeringRecruit, States.EngineeringTransfer,

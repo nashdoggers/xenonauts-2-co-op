@@ -1,4 +1,4 @@
-// Chungus integration: Nash Doggers. Original strategy mirror: chuanman2707,
+// Xenonauts 2 Co-op: Nash Doggers. Original strategy mirror: chuanman2707,
 // https://github.com/chuanman2707/Xenonauts-2-Multiplayer @ 16b69f17d6e3ee5a253ca7fecd15d940693db616.
 using System;
 

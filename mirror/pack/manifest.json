@@ -4,8 +4,8 @@
         "Source": "Manual",
         "UID": "6e6bc764-960e-4370-a3ff-e0d5d66828ce",
         "WorkshopID": "",
-        "Name": "Chungus X2 Co-op (Strategy Mirror)",
-        "Description": "Original mod by chuanman2707 (https://github.com/chuanman2707/Xenonauts-2-Multiplayer), used with permission. Two-player co-op: the guest sees the host's campaign live, helps run it and commands soldiers in ground battles. Integration by Nash Doggers. Bugs and new versions: https://github.com/nashdoggers/chungus-xenonauts-2-coop",
+        "Name": "Xenonauts 2 Co-op",
+        "Description": "Original mod by chuanman2707 (https://github.com/chuanman2707/Xenonauts-2-Multiplayer), used with permission. Two-player co-op: the guest sees the host's campaign live, helps run it and commands soldiers in ground battles. Integration by Nash Doggers. Bugs and new versions: https://github.com/nashdoggers/xenonauts-2-co-op",
         "Visibility": "Private",
         "Author": "chuanman2707, Nash Doggers",
         "Website": "https://github.com/chuanman2707/Xenonauts-2-Multiplayer",
@@ -27,7 +27,7 @@
         "SupportedLanguages": [
             "en-US"
         ],
-        "Version": "0.1.0",
+        "Version": "0.1.1",
         "$t": "14"
     },
     "$t": "15"

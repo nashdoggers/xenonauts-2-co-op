@@ -43,6 +43,7 @@ namespace X2Coop.Probes
             bool host = t.CurrentRole == NetTransport.Role.Host;
             World w = host ? Session.ScreenGuard.StrategyWorld : Session.SaveReceiver.MirrorWorld;
             if (w == null || w.Disposed) { return; }
+            if (host && DebugSettings.GetInt("twoBases", 0) > 0 && Bases(w).Count() < 2) { return; } // SecondBaseProbe is still busy
             float now = Time.realtimeSinceStartup;
             try
             {
@@ -114,7 +115,7 @@ namespace X2Coop.Probes
                 case 5:
                     _wing = Wings(w).LastOrDefault();
                     Log.Info("ufo: interceptor " + (_wing == null ? "NONE" : Show(_wing)));
-                    Next(now, 3f);
+                    Next(now, PhotoProbe.On ? 20f : 3f);
                     return;
                 case 6:
                     if (Alive(_wing))
@@ -264,12 +265,12 @@ namespace X2Coop.Probes
 
         private static bool Alive(Entity e) { return e != null && e.IsAlive(); }
 
-        private static IEnumerable<Entity> Bases(World w) { return w.FindAllEntitiesMatching(StrategyArchetypes.GeoBase); }
+        internal static IEnumerable<Entity> Bases(World w) { return w.FindAllEntitiesMatching(StrategyArchetypes.GeoBase); }
         private static IEnumerable<Entity> Cities(World w)
         {
             return w.FindAllEntitiesMatching(Matcher.All<global::Strategy.Components.Geoscape.CityStateMachineComponent>());
         }
-        private static IEnumerable<Entity> Ufos(World w) { return w.FindAllEntitiesMatching(StrategyAircraftArchetypes.AlienSquadron); }
+        internal static IEnumerable<Entity> Ufos(World w) { return w.FindAllEntitiesMatching(StrategyAircraftArchetypes.AlienSquadron); }
         private static IEnumerable<Entity> Wings(World w) { return w.FindAllEntitiesMatching(StrategyAircraftArchetypes.XenonautSquadron); }
     }
 }

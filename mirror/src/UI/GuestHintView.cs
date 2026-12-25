@@ -1,4 +1,4 @@
-// Chungus integration: Nash Doggers. Not part of the upstream mod.
+// Xenonauts 2 Co-op: Nash Doggers. Not part of the upstream mod.
 using UnityEngine;
 
 namespace X2Coop.UI
@@ -20,6 +20,9 @@ namespace X2Coop.UI
         private void OnGUI()
         {
             if (Event.current.type != EventType.Repaint) { return; }
+#if X2COOP_PROBES
+            if (Probes.PictureProbe.Bare) { return; }
+#endif
             string text = Mirror.MirrorState.Mode == Mirror.MirrorMode.Off ? Orders.SecondBase.Line : Mirror.GuestScreens.Text;
             if (text == null) { return; }
             if (_style == null)

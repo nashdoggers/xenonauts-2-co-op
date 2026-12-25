@@ -1,5 +1,5 @@
 #if X2COOP_PROBES
-// Chungus integration: Nash Doggers. Test builds only.
+// Xenonauts 2 Co-op: Nash Doggers. Test builds only.
 using System;
 using System.Collections.Generic;
 using System.Text;

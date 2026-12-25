@@ -38,7 +38,7 @@ function Test-Kit {
     }
     if (-not $good) {
         Fix 'The mod files in this folder are missing or changed.' 'Do not delete this folder: your co-op campaign is saved in it, in Profile\Saves.', 'Right-click the zip you downloaded, choose Extract All, pick the same place as before and let Windows replace the files.',
-            'If they go missing again, your antivirus removed them. Download the zip again from github.com/nashdoggers/chungus-xenonauts-2-coop/releases, or ask on the Issues page there.'
+            'If they go missing again, your antivirus removed them. Download the zip again from github.com/nashdoggers/xenonauts-2-co-op/releases, or ask on the Issues page there.'
         return
     }
     $hash = Get-Sha256 $dll
@@ -77,7 +77,7 @@ function Test-Game($game) {
     if (-not ($game.Flags -band 4) -or ($game.Flags -band (2 + 32 + 128 + 256 + 512 + 1024))) { Fix 'Steam has not finished updating Xenonauts 2.' 'Open Steam, open Library, then Downloads (bottom of the window).', 'Let Xenonauts 2 finish.' }
     $found = "$(([IO.File]::ReadAllText([IO.Path]::Combine($game.Dir, 'versioning.json')) | ConvertFrom-Json).VERSION)"
     if ($found -eq $NeedGame) { Ok "Xenonauts 2 version $found is installed." }
-    elseif ([version]$found -gt [version]$NeedGame) { Fix "Xenonauts 2 is version $found. This kit needs $NeedGame." 'The game has been updated and this kit is too old for it. Look for a new kit at github.com/nashdoggers/chungus-xenonauts-2-coop/releases' }
+    elseif ([version]$found -gt [version]$NeedGame) { Fix "Xenonauts 2 is version $found. This kit needs $NeedGame." 'The game has been updated and this kit is too old for it. Look for a new kit at github.com/nashdoggers/xenonauts-2-co-op/releases' }
     else {
         Fix "Xenonauts 2 is version $found. This kit needs $NeedGame." 'Open Steam, open Library, right-click Xenonauts 2, choose Properties.',
             'If there is a "Betas" or "Game Versions & Betas" page, choose the normal version there.', 'Go back to Library and click Update.'

@@ -1,10 +1,26 @@
-# Chungus Xenonauts 2 Co-op Mod
+# Xenonauts 2 Co-op
+
+![Xenonauts 2 Co-op: play one campaign with a friend](pictures/cover.jpg)
 
 Play one Xenonauts 2 campaign with a friend. One of you hosts, the other joins and sees the same world map live. You run the campaign together and fight ground battles side by side, each with your own soldiers.
 
 **By Nash Doggers. Based on [Xenonauts-2-Multiplayer](https://github.com/chuanman2707/Xenonauts-2-Multiplayer) by [chuanman2707](https://github.com/chuanman2707), used with permission.** Unofficial: not made or supported by Goldhawk Interactive.
 
 > **This is an early test version.** Expect bugs. It runs beside your own campaigns and does not touch them, but save your co-op campaign often.
+
+## Pictures
+
+Each of you commands your own soldiers. The other player's soldiers carry a tag.
+
+| One fight, two squads | Pings show both of you the target |
+| --- | --- |
+| ![An alien drone explodes between both squads](pictures/battle.jpg) | ![Both squads around an alien drone, with a ping on it](pictures/aliens.jpg) |
+| **One world map, live for both** | **The friend's own base** |
+| ![World map with two bases, a UFO, chat and pings](pictures/world-map.jpg) | ![The friend's base with its own soldiers, scientists and engineers](pictures/friend-base.jpg) |
+| **A place for the friend's base** | **The friend orders workshop projects too** |
+| ![Choosing a place for the friend's base on the world map](pictures/second-base.jpg) | ![The workshop on the friend's screen](pictures/friend-workshop.jpg) |
+
+Real pictures from the game, taken with the mod's test build: two copies on one PC, both played by a script that keeps the soldiers and aliens in action.
 
 ## What you need
 
@@ -18,8 +34,8 @@ Each of you downloads **one** zip from [Releases](../../releases). Decide first 
 
 | | Zip | What to do |
 | --- | --- | --- |
-| **Host** | `Chungus-X2-Coop-HOST-...zip` | Extract it, read `READ-ME-FIRST.txt`, start the game with `Start-Coop-Test.cmd`. It uses its own save folder. |
-| **Friend** | `Chungus-X2-Coop-FRIEND-...zip` | Nothing to run: copy the `Mods` folder into the game's save folder and switch the mod on under MODS. See `HOW-TO-INSTALL.txt`. |
+| **Host** | `Xenonauts-2-Co-op-HOST-...zip` | Extract it, read `READ-ME-FIRST.txt`, start the game with `Start-Coop-Test.cmd`. It uses its own save folder. |
+| **Friend** | `Xenonauts-2-Co-op-FRIEND-...zip` | Nothing to run: copy the `Mods` folder into the game's save folder and switch the mod on under MODS. See `HOW-TO-INSTALL.txt`. |
 
 The host starts or loads a campaign, presses **F6** on the world map and clicks **Host a game**. The friend presses **F6** at the main menu, types the host's Radmin address and clicks **Join**.
 

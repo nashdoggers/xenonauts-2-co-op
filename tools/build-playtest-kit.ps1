@@ -21,8 +21,8 @@ $needle = [BitConverter]::ToString([Text.Encoding]::Unicode.GetBytes($version))
 if (-not [BitConverter]::ToString([IO.File]::ReadAllBytes($dll)).Contains($needle)) { throw "The pack was not built from version $version. Rebuild it." }
 if ("$($asset.Description)" -notmatch 'chuanman2707') { throw 'The mirror pack must credit chuanman2707.' }
 $packName = 'x2coop'
-$label = "Chungus Co-op $version"
-$name = "Chungus-X2-Coop-HOST-$version"
+$label = "Xenonauts 2 Co-op $version"
+$name = "Xenonauts-2-Co-op-HOST-$version"
 $templates = @('playtest-kit/Start-Coop-Test.cmd', 'mirror-kit/READ-ME-FIRST.txt', 'mirror-kit/Check-Connection.cmd', 'mirror-kit/check.ps1')
 $kit = Join-Path ([IO.Path]::GetFullPath($OutputRoot)) $name
 $zip = "$kit.zip"

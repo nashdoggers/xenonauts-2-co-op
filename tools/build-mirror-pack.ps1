@@ -12,6 +12,8 @@ if (-not $CscPath) {
 if (-not $CscPath) { throw 'Install Visual Studio Build Tools (C#) or pass -CscPath.' }
 $manifest = Join-Path $mirror 'pack/manifest.json'
 $asset = (Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json).asset
+# The first "version" is the game's file format, not the mod's: with any other number the game does not load the mod.
+if ((Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json).version -ne '0.1.0') { throw 'The manifest format version must stay 0.1.0.' }
 if ("$($asset.Description) $($asset.Credits)" -notmatch 'chuanman2707' -or $asset.Website -notmatch 'chuanman2707/Xenonauts-2-Multiplayer') { throw 'The manifest must credit chuanman2707 and link to the original repository.' }
 $pack = Join-Path ([IO.Path]::GetFullPath($OutputRoot)) 'x2coop'
 if (Test-Path -LiteralPath $pack) { throw "Not overwriting an existing pack: $pack" }

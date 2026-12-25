@@ -603,6 +603,9 @@ namespace X2Coop.Runtime
 
         private void OnGUI()
         {
+#if X2COOP_PROBES
+            if (Probes.PictureProbe.Bare) { return; }
+#endif
             long perf = Perf.Now;
             DrawCoopPanel();
             try { Social.SocialView.Draw(); }
@@ -744,6 +747,7 @@ namespace X2Coop.Runtime
 #if X2COOP_PROBES
             Probes.PictureProbe.AfterPicture(); // of the frame before
             Probes.PictureProbe.Poll();
+            Probes.PhotoProbe.Poll();
             Probes.UfoProbe.Tick(Transport);
             Probes.ReviewProbe.Tick(this);
 #endif

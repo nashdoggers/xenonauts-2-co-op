@@ -17,8 +17,8 @@ INSTALL, once
    A folder opens. Leave it open and close the game.
 2. Open this zip and drag the "Mods" folder into that folder. If Windows asks, let it merge or replace.
    If Windows warns that files from the internet can be harmful, it means the mod's own file. Go on only if
-   you downloaded this zip from github.com/nashdoggers/chungus-xenonauts-2-coop or got it from your host.
-3. Start the game again. Click MODS on the main menu, find "Chungus X2 Co-op", switch it on and
+   you downloaded this zip from github.com/nashdoggers/xenonauts-2-co-op or got it from your host.
+3. Start the game again. Click MODS on the main menu, find "Xenonauts 2 Co-op", switch it on and
    apply. Switch any other mods off: you both need the same ones. Write down which, and switch them on
    again before you play a campaign of your own that uses them. Restart when the game asks.
 4. The top left of the main menu now says "Co-op: Not connected."
@@ -78,5 +78,5 @@ They stay as they are: the mod blocks saving while you are in the host's game.
 This is still a test version. To be extra safe, copy the "Saves" folder from step 1 first.
 To remove the mod, switch it off in MODS, or delete the "x2coop" folder inside "Mods".
 
-Found a bug? Say what you both saw, and when, at github.com/nashdoggers/chungus-xenonauts-2-coop/issues
-New versions are at github.com/nashdoggers/chungus-xenonauts-2-coop/releases
+Found a bug? Say what you both saw, and when, at github.com/nashdoggers/xenonauts-2-co-op/issues
+New versions are at github.com/nashdoggers/xenonauts-2-co-op/releases

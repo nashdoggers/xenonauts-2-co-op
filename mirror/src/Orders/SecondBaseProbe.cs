@@ -1,5 +1,5 @@
 #if X2COOP_PROBES
-// Chungus integration: Nash Doggers. Test builds only.
+// Xenonauts 2 Co-op: Nash Doggers. Test builds only.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -81,6 +81,7 @@ namespace X2Coop.Orders
                 Log.Info("dev: two bases, " + Now + ", told " + (SecondBase.Line ?? "-") + ", F6 offers it " + SecondBase.PanelVisible());
             }
             Census();
+            for (int i = 0; Probes.PhotoProbe.On && i < 400; i++) { yield return 0.3f; Talk(); } // no window stays in the picture
             yield return 60f;
             Census();
         }

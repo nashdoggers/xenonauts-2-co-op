@@ -1,4 +1,4 @@
-// Chungus integration: Nash Doggers. Not part of the upstream mod.
+// Xenonauts 2 Co-op: Nash Doggers. Not part of the upstream mod.
 using System;
 using System.Collections;
 using System.Collections.Generic;

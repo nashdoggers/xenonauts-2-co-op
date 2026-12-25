@@ -41,7 +41,7 @@ namespace X2Coop.Social
         {
             bool mine = p.FromHost == SocialLink.IsHost;
             if (!mine) { _pings++; }
-            if (_step > 4 || p.Battle) { return; }
+            if (_step > 4 || p.Battle || ScreenGuard.StrategyWorld == null) { return; }
             string s = "social-probe: ping " + (mine ? "sent" : "arrived") + " map=(" + p.X + "," + p.Y + ")" + Nearest(p);
             Camera c = SocialMap.Camera;
             if (c == null) { Log.Info(s + " camera=none"); return; }
