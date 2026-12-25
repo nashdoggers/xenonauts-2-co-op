@@ -1,0 +1,10 @@
+name: Idea or question
+description: Something you would like the mod to do, or something that is not clear
+title: "Idea: "
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, or what do you want to know?
+    validations:
+      required: true

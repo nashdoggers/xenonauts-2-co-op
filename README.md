@@ -30,7 +30,7 @@ Real pictures from the game, taken with the mod's test build: two copies on one 
 
 ## Install
 
-Each of you downloads **one** zip from [Releases](../../releases). Decide first who hosts: the campaign is saved on the host's PC. Do not take "Source code", that is for developers.
+Each of you downloads **one** zip from [Releases](../../releases). Decide first who hosts: the campaign is saved on the host's PC. Do not take "Source code", that is for developers. What changed in each version is in the [change list](CHANGELOG.md).
 
 | | Zip | What to do |
 | --- | --- | --- |

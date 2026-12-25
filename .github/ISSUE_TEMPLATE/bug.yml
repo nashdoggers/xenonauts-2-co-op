@@ -1,0 +1,60 @@
+name: Something went wrong
+description: A bug, a crash, or the two screens do not show the same thing
+title: "Bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you. You do not need to know anything about modding. Short answers are fine.
+  - type: input
+    id: version
+    attributes:
+      label: Mod version
+      description: It is in the name of the zip you downloaded. Both of you need the same one.
+      placeholder: "0.1.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who are you in the game?
+      options:
+        - The host
+        - The friend who joined
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - Installing or starting
+        - Connecting or joining
+        - World map or base screens
+        - Ground battle
+        - Air combat
+        - Going into or out of a mission
+        - Saving or loading
+        - Somewhere else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What did each of you see?
+      description: What were you doing, what did you expect, and what happened on the host's screen and on the friend's screen?
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: When was it?
+      description: The time on the clock helps to find the place in the log.
+      placeholder: "about 21:40"
+  - type: textarea
+    id: more
+    attributes:
+      label: Picture or log (optional)
+      description: |
+        The host's log is `Profile\Logs\x2coop-<number>.log` in the extracted folder.
+        Everything here is public. Read a log before you post it, and make sure no name, address or e-mail is in it or in your picture.
