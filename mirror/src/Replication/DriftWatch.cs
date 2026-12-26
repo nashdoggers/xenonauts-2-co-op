@@ -41,7 +41,7 @@ namespace X2Coop.Replication
         private const int SliceGapMs = 500;
         private const double SliceMs = 3.0;
         private const double CalmSliceMs = 8.0; // while the clock is paused
-        private const double SlowMs = 6.0;      // a type slower than this waits for a paused clock
+        private const double SlowMs = 6.0;      // a type slower than this waits for a paused clock, the campaign's timeline from the start
         private const int RecheckMs = 6500;     // longer than the 5 s in-place poll
         private const int ConfirmMs = 2500;     // after a resend
         private const int ReplyMs = 20000;
@@ -171,7 +171,8 @@ namespace X2Coop.Replication
                 if (wanted && host)
                 {
                     wanted = !_pendComps.Contains(((long)id << 32) | (uint)cid)
-                        && (calm || !(DeltaSender.IsPosType(type) || (Slow.TryGetValue(key, out slow) && slow > SlowMs)));
+                        && (calm || !(DeltaSender.IsPosType(type) || type == typeof(Xenonauts.Strategy.Components.TimelineComponent)
+                            || (Slow.TryGetValue(key, out slow) && slow > SlowMs)));
                 }
                 if (wanted && !LinksExcluded(w, c)) { hash = HashOf(w, e, type, key, c, ser); }
                 to.Add(key);
@@ -306,12 +307,17 @@ namespace X2Coop.Replication
             using (AssetDescriptor.EnterSaveSerialization())
             {
                 List<int> due = null;
-                foreach (Suspect s in _suspects.Values)
+                List<long> icons = null;
+                foreach (KeyValuePair<long, Suspect> kv in _suspects)
                 {
+                    Suspect s = kv.Value;
                     if (s.DueAt > now || (s.Stuck && !confirm)) { continue; }
+                    // The thing is gone and its number is a map icon's now, which is never compared: asking for it would go on for ever.
+                    if (MirrorFirewall.EntityExcluded(w, s.Entity)) { (icons ?? (icons = new List<long>())).Add(kv.Key); continue; }
                     if (due == null) { due = new List<int>(); }
                     if (!due.Contains(s.Entity)) { due.Add(s.Entity); }
                 }
+                if (icons != null) { foreach (long k in icons) { _suspects.Remove(k); } }
                 if (due != null)
                 {
                     foreach (int id in due)
@@ -402,10 +408,24 @@ namespace X2Coop.Replication
                     (gone ?? (gone = new List<long>())).Add(kv.Key);
                 }
                 if (gone != null) { foreach (long k in gone) { _suspects.Remove(k); } }
+                int settled = _left.RemoveWhere(id => Settled(id, differs));
+                if (settled > 0) { Log.Info("drift: settled by themselves, of the values left alone: " + settled); }
                 EndOfPass(w, now);
                 SendStatus();
             }
             catch (Exception ex) { Fault("report", ex); }
+        }
+
+        /// <summary>
+        /// A value given up on is equal again, or what it belonged to is gone: the players must not go on reading that
+        /// it differs, and the next difference there counts anew. Only for a report on the slice in flight.
+        /// </summary>
+        private static bool Settled(long id, HashSet<long> differs)
+        {
+            if (differs.Contains(id)) { return false; }
+            int e = (int)(id >> 32), hash;
+            if (_sentEnts.Contains(e)) { return !_sent.TryGetValue(id, out hash) || hash != 0; } // 0: not compared this time
+            return _flyFrom >= 0 && e >= _flyFrom && e < _cursor && !_pendEnts.Contains(e); // the host has nothing to compare under that number
         }
 
         private static void Differs(World w, int e, int key, int kind, long now)

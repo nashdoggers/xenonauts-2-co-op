@@ -53,7 +53,7 @@ namespace X2Coop.Session
                 return false;
             }
             if (wasInSession && _plan.Current != RejoinPlan.Goal.Return
-                && MirrorState.Mode == MirrorMode.Detached)
+                && MirrorState.Mode == MirrorMode.Detached && SaveReceiver.OldCopy == null)
             {
                 return false; // the player had already left the host's map
             }

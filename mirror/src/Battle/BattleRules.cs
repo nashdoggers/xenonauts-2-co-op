@@ -53,6 +53,7 @@ namespace X2Coop.Battle
         NoRoom = 30,         // the item does not fit in that place
         HostInPack = 31,     // the host has a pack open; the game knows only one at a time
         ItemGone = 32,       // neither on the soldier nor at their feet
+        HostDeciding = 33,   // the host has a yes/no box open
     }
 
     /// <summary>One order as sent. Every field comes from the other PC and is only a request.</summary>
@@ -307,6 +308,14 @@ namespace X2Coop.Battle
         }
 
         internal void SetHost(bool ready) { Host = ready; }
+
+        /// <summary>The host plays on after its End turn: that takes it back. False when there was nothing to take back.</summary>
+        internal bool HostOrdered()
+        {
+            bool was = Host;
+            Host = false;
+            return was;
+        }
 
         /// <summary>False when the message is about another round.</summary>
         internal bool SetGuest(int round, bool ready)

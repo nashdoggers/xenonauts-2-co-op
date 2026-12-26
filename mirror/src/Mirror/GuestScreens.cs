@@ -7,6 +7,7 @@ using Common.FSM.Events;
 using HarmonyLib;
 using UnityEngine;
 using Xenonauts.Strategy.Systems;
+using Xenonauts.Strategy.UI;
 using Xenonauts.Strategy.UI.Elements.Project.Engineering;
 using States = Xenonauts.Strategy.Systems.StrategyUIStates;
 using Triggers = Xenonauts.Strategy.Systems.StrategyUITriggers;
@@ -46,7 +47,7 @@ namespace X2Coop.Mirror
         // Screens the guest cannot open. Everything not listed may be looked at.
         private static readonly Dictionary<States, string> Closed = new Dictionary<States, string>
         {
-            { States.LoadMenu, "Press Leave in the F6 panel before loading your own game" },
+            { States.LoadMenu, null }, // IsClosed names the button
             { States.SaveMenu, "The host saves the campaign" },
             { States.ConstructBuilding, Build },
             { States.AircraftRequisition, Money },
@@ -229,6 +230,18 @@ namespace X2Coop.Mirror
             while (fsm != null && !(fsm.IsGenericType && fsm.Name.StartsWith("UIStateSystem", StringComparison.Ordinal))) { fsm = fsm.BaseType; }
             if (Patch(patcher, fsm == null ? null : AccessTools.DeclaredMethod(fsm, "EnterStateListener"), prefix: null, finalizer: nameof(EnterFinalizer))) { done++; }
             if (Patch(patcher, fsm == null ? null : AccessTools.DeclaredMethod(fsm, "ExitStateListener"), prefix: null, finalizer: nameof(ExitFinalizer))) { done++; }
+            // The Armory lists the aircraft and people of the moment it was opened. The host may sell or dismiss one meanwhile.
+            want += 8;
+            if (Patch(patcher, AccessTools.Method(typeof(StrikeTeamSystem), "GetStrikeTeamSlots"), prefix: nameof(SeatsPrefix))) { done++; }
+            foreach (string name in new[] { "SetTargetSlot", "<OnCreate>b__72_18" }) // the last: double click on a seat
+            {
+                if (Patch(patcher, AccessTools.Method(typeof(ArmoryElement), name), prefix: nameof(ArmorySeatPrefix))) { done++; }
+            }
+            if (Patch(patcher, AccessTools.Method(typeof(ArmoryElement), "OnTargetStrikeTeamChanged"), prefix: nameof(ArmoryTabPrefix))) { done++; }
+            foreach (string name in new[] { "SetTargetActor", "NextSoldier", "PreviousSoldier", "<OnCreate>b__72_6" }) // the last: right click on a soldier
+            {
+                if (Patch(patcher, AccessTools.Method(typeof(ArmoryElement), name), prefix: nameof(ArmoryPrefix))) { done++; }
+            }
             Log.Info("guest-ui: guarded " + done + "/" + want);
         }
 
@@ -378,7 +391,10 @@ namespace X2Coop.Mirror
 
         private static bool IsClosed(States state)
         {
-            return !Opened.Contains(state) && Closed.TryGetValue(state, out string why) && No("screen " + state, why);
+            if (Opened.Contains(state) || !Closed.TryGetValue(state, out string why)) { return false; }
+            // The button that ends the session is called "Cancel" while the mod connects again.
+            if (state == States.LoadMenu) { why = "Press F6, then " + UI.CoopPanel.StopLabel + ", before loading your own game"; }
+            return No("screen " + state, why);
         }
 
         // ------------------------------------------------------------------ hints
@@ -705,6 +721,82 @@ namespace X2Coop.Mirror
         {
             if (MirrorState.Mode == MirrorMode.Off) { return true; }
             __result = true;
+            return false;
+        }
+
+        // ---- the Armory, after the host sold an aircraft or dismissed a soldier it still lists
+
+        private static readonly FieldInfo ArmoryShips = AccessTools.Field(typeof(ArmoryElement), "_targetStrikeTeams"),
+            ArmoryShip = AccessTools.Field(typeof(ArmoryElement), "_targetStrikeTeam"),
+            ArmoryPeople = AccessTools.Field(typeof(ArmoryElement), "_availableActors");
+        private static readonly MethodInfo ArmoryWorld = AccessTools.PropertyGetter(typeof(ArmoryElement), "World");
+        private static float _armoryAgain;
+
+        /// <summary>
+        /// An aircraft that is gone has no seats. The game throws instead, which closes it, and not only after a click:
+        /// the open page of a soldier who was on board asks again by itself.
+        /// </summary>
+        private static bool SeatsPrefix(Entity __0, ref IEnumerable<Entity> __result)
+        {
+            if (MirrorState.Mode == MirrorMode.Off || !ShipGone(__0)) { return true; }
+            __result = new Entity[0];
+            return false;
+        }
+
+        // Asked for what it must have: the game gives the number of a deleted thing to the next new one, which is alive.
+        private static bool ShipGone(Entity ship) { return ship != null && ship.InventorySlots() == null; }
+
+        private static string ArmoryGone(Entity ship, List<Entity> ships, List<Entity> people)
+        {
+            if (ShipGone(ship) || (ships != null && ships.Exists(ShipGone))) { return "An aircraft of this base is gone"; }
+            // Only who has a rating gets on that list.
+            return people != null && people.Exists(p => p == null || !p.HasCombatRating()) ? "A soldier of this base is gone" : null;
+        }
+
+        private static bool ArmoryPrefix(ArmoryElement __instance) { return ArmoryFresh(__instance, null); }
+
+        /// <summary>The tab that goes dark says so too, also while the screen closes. The game does nothing then.</summary>
+        private static bool ArmoryTabPrefix(ArmoryElement __instance, bool __1) { return !__1 || ArmoryFresh(__instance, null); }
+
+        private static bool ArmorySeatPrefix(ArmoryElement __instance, Entity __0)
+        {
+            if (MirrorState.Mode == MirrorMode.Off) { return true; }
+            if (__0 == null) { return false; } // a redraw that was still waiting when the screen closed; the game would throw
+            Entity ship = __0.Carrier()?.Value?.InventorySlotOwner()?.Value;
+            return ArmoryFresh(__instance, ship == null || ShipGone(ship) ? "An aircraft of this base is gone" : null);
+        }
+
+        /// <summary>False when the click must go nowhere, because the screen is out of date. It is then opened again.</summary>
+        private static bool ArmoryFresh(ArmoryElement screen, string gone)
+        {
+            if (MirrorState.Mode == MirrorMode.Off) { return true; }
+            var world = (World)ArmoryWorld.Invoke(screen, null);
+            // While a new copy is on its way the old one is still on screen.
+            if (world == null || (world != Session.SaveReceiver.MirrorWorld && world != Session.SaveReceiver.OldCopy)) { return true; }
+            gone = gone ?? ArmoryGone((Entity)ArmoryShip.GetValue(screen), (List<Entity>)ArmoryShips.GetValue(screen), (List<Entity>)ArmoryPeople.GetValue(screen));
+            if (gone == null) { return true; }
+            StrategyUISystem ui = world.GetSystem<StrategyUISystem>();
+            float now = Time.realtimeSinceStartup;
+            // One click can come here several times, and a late redraw after the guest has left the Armory.
+            if (now < _armoryAgain || ui == null || !ui.StateMachine.IsInState(States.Armory)) { return false; }
+            _armoryAgain = now + 1f;
+            Log.Info("guest-ui: the Armory opens again: " + gone);
+            Tell(gone);
+            ArmoryElement.Parameters fresh = null;
+            try
+            {
+                Entity site = screen.TargetGeoBase;
+                if (site != null && System.Linq.Enumerable.Contains(world.GetSystem<GeoBaseSystem>().GetAliveGeoBasesFamily(), site))
+                {
+                    fresh = new ArmoryElement.Parameters(world.GetSystem<StrikeTeamSystem>(), site, null, null, null, null, true);
+                    if (ArmoryGone(null, fresh.TargetStrikeTeams, fresh.AvailableActors) != null) { fresh = null; }
+                }
+            }
+            catch (Exception ex) { Log.Exception("guest-ui armory", ex); }
+            if (fresh == null) { world.QueueTrigger(Triggers.MoveTo, (Common.UI.DataStructures.IUIParameters)null, States.GeoscapeMain); return false; }
+            // As the game does for another base: from a soldier's page it would only go back to the Armory, not open it anew.
+            if (ui.StateMachine.IsInState(States.SoldierEditor)) { world.QueueTrigger(Triggers.Hide); }
+            world.QueueTrigger(Triggers.MoveTo, fresh, States.Armory);
             return false;
         }
 

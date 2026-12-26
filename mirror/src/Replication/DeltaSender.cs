@@ -304,7 +304,8 @@ namespace X2Coop.Replication
                 int pend = _q.PendingCount;
                 int join = _q.JoinMsgCount;
                 long seqAtBarrier = MirrorState.LastDeltaSeq;
-                _q.ClearOps();
+                World w = HostWorld();
+                _q.StartFrom(id => w != null && w.EntityManager.IsAlive(id));
                 _heavyLast.Clear();
                 _q.DropJoin();
                 _q.ClearResync();
@@ -431,6 +432,20 @@ namespace X2Coop.Replication
         }
 
         /// <summary>
+        /// The position of a carried item is its cell in the pack. On the slow lane it came up to half a second after the
+        /// slot, and until then the guest saw the item in the wrong cell. Nothing that moves on the globe is carried.
+        /// </summary>
+        private static bool Carried(World w, int entityId)
+        {
+            try
+            {
+                Entity e = w.EntityManager.GetEntity(entityId);
+                return e != null && e.HasCarrier();
+            }
+            catch { return false; }
+        }
+
+        /// <summary>
         /// Fold one captured mutation into the send window. The component
         /// reference is copied NOW (IComponent.Copy - the same clone
         /// WorldState.cs:108 takes for save snapshots) so the queue never
@@ -457,10 +472,19 @@ namespace X2Coop.Replication
                 Remove = !op.Added,
                 FromCreate = op.FromCreate,
             };
-            if (!rec.Remove)
+#if X2COOP_PROBES
+            long line = Perf.Now;
+#endif
+            if (op.FlagsOnly && !_q.WaitsWhole(op.EntityId, op.ComponentId))
+            {
+                try { rec.Payload = InPlaceMark.PackFlags(op.Next as Xenonauts.Strategy.Components.TimelineComponent); }
+                catch (Exception ex) { Fault("timeline-flags", ex); } // then it goes whole
+                rec.FlagsOnly = rec.Payload != null;
+            }
+            if (!rec.Remove && !rec.FlagsOnly)
             {
                 string name = type != null ? type.FullName : string.Empty;
-                rec.Positional = !rec.FromCreate && PosTypeNames.Contains(name);
+                rec.Positional = !rec.FromCreate && PosTypeNames.Contains(name) && !Carried(w, op.EntityId);
                 IComponent snap = null;
                 try { snap = op.Next != null ? op.Next.Copy() : null; }
                 catch { }
@@ -484,6 +508,9 @@ namespace X2Coop.Replication
                     }
                 }
             }
+#if X2COOP_PROBES
+            TimelineMeter.Work(type, line);
+#endif
             if (!_q.Put(rec))
             {
                 _secDroppedDead++;
@@ -604,7 +631,7 @@ namespace X2Coop.Replication
                     var wireOp = new DeltaOp
                     {
                         EntityId = rec.EntityId,
-                        Kind = rec.Remove ? DeltaOpKind.RemoveComponent : DeltaOpKind.SetComponent,
+                        Kind = rec.Remove ? DeltaOpKind.RemoveComponent : rec.FlagsOnly ? DeltaOpKind.TimelineFlags : DeltaOpKind.SetComponent,
                         ComponentType = rec.CompType != null ? rec.CompType.FullName : string.Empty,
                         Payload = rec.Payload,
                     };
@@ -624,6 +651,9 @@ namespace X2Coop.Replication
             long send = Perf.Now;
             EmitReliable(runner, ops, frozen);
             Perf.Add(Perf.Part.Codec, send);
+#if X2COOP_PROBES
+            TimelineMeter.Sent(ops, send);
+#endif
         }
 
         /// <summary>Serialise what the tick needs, up to budgetMs this frame. True when all of it is ready.</summary>
@@ -661,6 +691,9 @@ namespace X2Coop.Replication
             _secSerTicks += Perf.Now - t0;
             Perf.Add(Perf.Part.Serialise, t0);
             Perf.AddType(rec.CompType != null ? rec.CompType.FullName : "?", t0);
+#if X2COOP_PROBES
+            TimelineMeter.Work(rec.CompType, t0);
+#endif
             _secSerCalls++;
             rec.Snapshot = null;
             if (rec.Payload == null)

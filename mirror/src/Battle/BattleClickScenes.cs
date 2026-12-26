@@ -51,6 +51,7 @@ namespace X2Coop.Battle
         internal static IEnumerable<bool> RunHostScenes()
         {
             if (Grenades) { foreach (bool b in RunHostGrenades()) { yield return b; } yield break; }
+            if (Fixes) { foreach (bool b in RunHostFixes()) { yield return b; } yield break; } // BattleFixScenes.cs
             World w = BattleOrders.BattleWorld();
             List<Entity> men = BattleOrders.Player(w).Controlling().Where(e => e.IsCombatantConsciousOnBoard() && e.GCCombatantMeta().CanBeHealed()).ToList();
             List<Entity> his = men.Where(BattleOrders.GuestCommands).ToList();

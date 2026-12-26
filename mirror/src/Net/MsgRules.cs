@@ -62,6 +62,7 @@ namespace X2Coop.Net
                 case (MsgType)64:   // BuildCells
                 case (MsgType)65:   // BattleCues
                 case (MsgType)68:   // BattleBlasts
+                case (MsgType)66:   // BattleGoals
                 case (MsgType)67:   // BattleTalk
                 case (MsgType)75:   // BattleSquad
                 case (MsgType)77:   // BattleResult

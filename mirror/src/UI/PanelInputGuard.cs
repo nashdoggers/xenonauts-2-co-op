@@ -1,5 +1,6 @@
 // Xenonauts 2 Co-op: Nash Doggers. Not part of the upstream mod.
 using System;
+using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,7 +11,8 @@ namespace X2Coop.UI
     /// IMGUI does not stop the game from seeing the same click or key. This puts an invisible UI
     /// surface under the open panel, so a click on Join cannot also press a menu button or pick
     /// something on the map, and tells the game that a text field is in use while the player
-    /// types in the panel, so digits in an address do not change the game speed.
+    /// types in the panel, so digits in an address do not change the game speed. The wheel scrolls
+    /// the panel's lists only: in a battle it would also change the floor shown behind them.
     /// </summary>
     internal static class PanelInputGuard
     {
@@ -18,11 +20,20 @@ namespace X2Coop.UI
 
         internal static void Apply(Harmony patcher)
         {
+            MethodInfo wheel = AccessTools.Method("Common.Input.InputSystem:GenerateMouseScrollReport");
+            if (wheel == null) { Log.Warn("ui: wheel guard - method not found, the wheel also reaches the game"); }
+            else
+            {
+                patcher.Patch(wheel, prefix: new HarmonyMethod(AccessTools.Method(typeof(PanelInputGuard), nameof(WheelPrefix))));
+                Log.Info("ui: wheel guard applied");
+            }
             var original = AccessTools.Method("Common.Input.InputSystem:IsFocusedOnUIInputField");
             if (original == null) { Log.Warn("ui: typing guard - method not found, keys also reach the game"); return; }
             patcher.Patch(original, postfix: new HarmonyMethod(AccessTools.Method(typeof(PanelInputGuard), nameof(TypingPostfix))));
             Log.Info("ui: typing guard applied");
         }
+
+        private static bool WheelPrefix() { return !CoopPanel.UnderMouse && !Battle.BattlePackView.UnderMouse; }
 
         private static void TypingPostfix(ref bool __result)
         {

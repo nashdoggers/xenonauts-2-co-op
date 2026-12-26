@@ -289,5 +289,41 @@ namespace X2Coop.Tests
             Assert.False(v.MayEnd(true));
             Assert.True(v.Host);
         }
+
+        [Fact]
+        public void Vote_AnOrderTakesTheHostsEndOfTurnBack()
+        {
+            var v = new TurnVote();
+            v.Begin(3);
+            Assert.False(v.HostOrdered()); // nothing to take back, so nothing to tell the player
+            v.SetHost(true);
+            Assert.True(v.HostOrdered());
+            Assert.False(v.Host);
+            v.SetGuest(3, true);           // the friend's click no longer ends the turn under the host's hands
+            Assert.False(v.MayEnd(true));
+            Assert.False(v.MayEnd(false)); // nor does the friend's last soldier who falls
+            Assert.False(v.HostOrdered());
+            Assert.True(v.Guest);
+            v.SetHost(true);
+            Assert.True(v.MayEnd(true));
+        }
+
+        [Fact]
+        public void Words_ForAHostWhoCannotSaveOrLeaveNow()
+        {
+            Assert.Equal("Not saved: a soldier is still moving. Try again in a moment.", BattleWords.NotSaved(true));
+            Assert.Equal("Not saved: the game cannot save right now. Try again in a moment.", BattleWords.NotSaved(false));
+            Assert.Equal("A soldier left the zone. The mission goes on.", BattleWords.LeftZone);
+        }
+
+        [Fact]
+        public void Words_ForAHostWhoseFriendDoesNotSeeTheBattle()
+        {
+            Assert.Equal("Your friend cannot see this battle. Their soldiers are yours for now. End the turn when you are done.", BattleWords.Alone(false, true));
+            Assert.Equal("Your friend left this battle. Their soldiers are yours for now. End the turn when you are done.", BattleWords.Alone(true, true));
+            Assert.Equal("Your friend left this battle.", BattleWords.Alone(true, false)); // they only watched
+            Assert.Contains("just give an order", BattleWords.HostWaits);
+            Assert.Contains("Press End turn again", BattleWords.HostPlaysOn);
+        }
     }
 }

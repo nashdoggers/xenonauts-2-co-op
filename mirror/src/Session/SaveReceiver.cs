@@ -128,6 +128,7 @@ namespace X2Coop.Session
         private static Phase _phase = Phase.Idle;
         private static readonly Stopwatch _phaseTimer = new Stopwatch();
         private static WeakReference<World> _mirrorWorld;
+        private static WeakReference<World> _beforeOffer; // see OldCopy
         private static int _framesLeft;
         private static bool _wroteFile;
         private static bool _copyLoaded; // LoadGame was issued and the menu has not been reached since
@@ -170,6 +171,29 @@ namespace X2Coop.Session
             }
         }
 
+        /// <summary>
+        /// The copy that was live when the present download began. It stays on screen until the game is told to load
+        /// the new one, and for good when that never comes. It is held like the mirror, or it would play on by itself.
+        /// </summary>
+        internal static World OldCopy
+        {
+            get
+            {
+                if (MirrorState.Mode == MirrorMode.Off) { return null; }
+                World w = Resolve(_beforeOffer);
+                return w != null && !w.Disposed ? w : null;
+            }
+        }
+
+        /// <summary>The download is off: the copy from before it is the mirror again. False when there is none.</summary>
+        private static bool BackToOldCopy()
+        {
+            if (OldCopy == null) { return false; }
+            _mirrorWorld = _beforeOffer;
+            MirrorState.Mode = MirrorMode.Active;
+            return true;
+        }
+
         /// <summary>Guest saw a SaveOffer: log + arm the reassembly buffer.</summary>
         public static void OnSaveOffer(Runner runner, SaveOfferMsg offer)
         {
@@ -185,15 +209,13 @@ namespace X2Coop.Session
             _campaignName = offer.CampaignName;
             _offerSid = offer.OfferSessionId;
             _phase = Phase.Idle;
-            // T3.4: a fresh offer while a mirror is Active releases the freeze
-            // on the OLD world (the new load will replace it) - capture it for
-            // the post-release heartbeat before the refs drop.
+            // The new load will replace the old world, but it can still fail or be cut off. After a failed
+            // one the next offer comes in another mode, with the same world on screen.
             if (MirrorState.Mode == MirrorMode.Active && _mirrorWorld != null)
             {
-                _releasedWorld = _mirrorWorld;
-                _releasedWatch.Restart();
-                Log.Info("mirror-freeze released (new save offer) geodate="
-                    + FmtDate(Geodate(Resolve(_releasedWorld))));
+                _beforeOffer = _mirrorWorld;
+                Log.Info("mirror-freeze kept (new save offer) geodate="
+                    + FmtDate(Geodate(Resolve(_beforeOffer))));
             }
             _mirrorWorld = null;
             _framesLeft = 0;
@@ -245,6 +267,7 @@ namespace X2Coop.Session
                 Log.Exception("save receiver alloc", ex);
                 _buf = null;
                 MirrorState.Mode = MirrorMode.Detached;
+                if (SessionClient.HostAway) { SessionClient.RetryOnReturn(); }
                 SendGuestReady(runner, GuestReadyStatus.LoadFailed);
             }
         }
@@ -258,6 +281,9 @@ namespace X2Coop.Session
                 if (_chunks++ == 0) { Log.Warn("save receiver: chunk with no open offer - dropped"); }
                 return;
             }
+#if X2COOP_PROBES
+            if (Probes.FixmapProbe.Swallow()) { return; }
+#endif
             if (!_buf.Add(chunk.Offset, chunk.Data))
             {
                 string at = "chunk off=" + chunk.Offset + " len=" + chunk.Data.Length
@@ -401,6 +427,7 @@ namespace X2Coop.Session
         {
             bool had = _buf != null || _phase != Phase.Idle || MirrorState.Mode != MirrorMode.Off;
             bool loadInFlight = _phase != Phase.Idle && _phase != Phase.AwaitScreen;
+            if (MirrorState.Mode == MirrorMode.Receiving) { BackToOldCopy(); } // the end came during a download
             bool wasLive = MirrorState.Mode == MirrorMode.Active;
             bool wasEnded = MirrorState.Mode == MirrorMode.Ended;
             bool keep = MirrorState.Mode != MirrorMode.Off && HostCopyOpen();
@@ -423,7 +450,7 @@ namespace X2Coop.Session
             _resyncsSent = 0;
             _phase = Phase.Idle;
             _phaseTimer.Reset();
-            if (!keep) { _mirrorWorld = null; }
+            if (!keep) { _mirrorWorld = _beforeOffer = null; }
             _framesLeft = 0;
             _lastFile = null;
             if (keep)
@@ -484,11 +511,11 @@ namespace X2Coop.Session
         /// </summary>
         public static void HoldForRejoin()
         {
-            if (_buf != null) // half a save is no use to another session
+            _buf = null; // half a save is no use to another session
+            _chunks = 0;
+            if ((MirrorState.Mode == MirrorMode.Receiving || MirrorState.Mode == MirrorMode.Detached) && !BackToOldCopy())
             {
-                _buf = null;
-                _chunks = 0;
-                if (MirrorState.Mode == MirrorMode.Receiving) { MirrorState.Mode = MirrorMode.Detached; }
+                MirrorState.Mode = MirrorMode.Detached;
             }
             Replication.DeltaSink.Reset();
             Replication.StateApplier.Reset();
@@ -518,7 +545,7 @@ namespace X2Coop.Session
             MirrorState.HeldLive = false;
             _copyLoaded = false;
             _ownWorld = null;
-            _mirrorWorld = null;
+            _mirrorWorld = _beforeOffer = null;
             if (_wroteFile) { DeleteReceived(); }
         }
 
@@ -585,6 +612,7 @@ namespace X2Coop.Session
                 _wroteFile = true; // before the write, so a partial file is deleted too
 #if X2COOP_PROBES
                 Probes.SafetyProbe.MaybeFailWrite(path);
+                Probes.FixmapProbe.MaybeFailWrite(path);
 #endif
                 File.WriteAllBytes(path, buf);
                 _lastFile = path;
@@ -636,6 +664,7 @@ namespace X2Coop.Session
             Log.Info("save receiver: wrote " + path
                 + " -> MirrorMode=PendingActivate, LoadGame");
             MirrorState.Mode = MirrorMode.PendingActivate;
+            _beforeOffer = null; // the game throws it away now, so there is no way back to it
             if (!_copyLoaded)
             {
                 World own = ScreenGuard.StrategyWorld;
@@ -729,7 +758,8 @@ namespace X2Coop.Session
         /// every phase): while Mode==Active logs "mirror-freeze geodate=...
         /// role=guest (held)" every x2coop.mirrorFreezeLogMs (default 5 s,
         /// 0 = off) - the frozen-clock evidence, paired with the host's
-        /// "mirror-freeze geodate=... role=host" line. For ~30 s after the
+        /// "mirror-freeze geodate=... role=host" line, also for the old copy
+        /// during a download. For ~30 s after the
         /// Active->Off transition the RELEASED world is still sampled so the
         /// un-gated clock's resume is provable too. Probe builds also emit a
         /// "mirror-muts n=..." line - ApplyComponentMutation count on the
@@ -742,7 +772,7 @@ namespace X2Coop.Session
             int every = DebugSettings.GetInt("mirrorFreezeLogMs", Math.Max(DefaultMirrorFreezeLogMs, Log.StatsMs));
             if (every <= 0) { return; }
             if (!_hbWatch.IsRunning) { _hbWatch.Restart(); }
-            World w = MirrorWorld; // non-null while Active or (T3.6) PendingActivate-with-bound-world
+            World w = MirrorWorld ?? OldCopy; // non-null while Active or (T3.6) PendingActivate-with-bound-world
             bool released = false;
             if (w == null)
             {
@@ -812,10 +842,12 @@ namespace X2Coop.Session
             if (SessionClient.HostBusy)
             {
                 Log.Info("save receiver: host is off the map - retrying when it returns");
-                SessionClient.RetryOnReturn();
+                KeepMapDuringBattle();
                 SendGuestReady(runner, status); // it may have been a battle: the host must stop holding changes for us
                 return;
             }
+            // A copy of the battle after one that was shown: whatever becomes of the tries below, the map comes when the host is back.
+            if (SessionClient.HostAway) { SessionClient.RetryOnReturn(); }
             if (_resyncsSent < MaxResyncAttempts)
             {
                 _resyncsSent++;
@@ -830,18 +862,15 @@ namespace X2Coop.Session
         }
 
         /// <summary>
-        /// A copy that came while the host is off the map is of its battle. It was refused before the game loaded
-        /// it, so the map is still on screen: hold that until the host is back, and take a fresh copy then.
+        /// A copy that came while the host is off the map is of its battle. If it was refused, broken or could not be
+        /// written, the game never began to load it and the map is still on screen: hold that until the host is back,
+        /// and take a fresh copy then. Once a load has begun there is no map to go back to, only the fresh copy.
         /// </summary>
         private static void KeepMapDuringBattle()
         {
             if (!SessionClient.HostBusy) { return; }
-            World map = Resolve(_releasedWorld);
-            if (map != null && !map.Disposed)
+            if (BackToOldCopy())
             {
-                _mirrorWorld = _releasedWorld;
-                _releasedWorld = null;
-                MirrorState.Mode = MirrorMode.Active;
                 Replication.StateApplier.NoteHostLeft();
                 Log.Info("save receiver: the battle can not be shown - back to the map until the host returns");
             }
@@ -891,6 +920,8 @@ namespace X2Coop.Session
         /// <summary>Shared detach path (dispose hook + Tick's missed-event check).</summary>
         private static void DetachMirror(string why)
         {
+            // Told that we left its battle, the host forgets a copy we asked for. The next request must go out.
+            if (Battle.BattleWatch.IsBattle(Resolve(_mirrorWorld))) { SessionClient.DropResyncRequest(); }
             _releasedWorld = _mirrorWorld;
             _releasedWatch.Restart();
             _mirrorWorld = null;

@@ -2,6 +2,38 @@
 
 Both players always need the same version.
 
+## 0.2.1 (26 December 2026)
+
+Most of these fixes were played in test games, with both copies on one PC. The Armory fix and the last text changes were only checked with the mod's offline tests. Two people have not played this version yet.
+
+**Games that closed**
+
+- Fixed: the host's game could close when both players hired the same person, or when the host dismissed, sold or moved somebody the friend had just sent out
+- Fixed: the host's game could close when the host answered "stop the current research?" just after the friend had changed the research
+- Fixed: the friend's game could close if the Armory was open while the host sold or lost a dropship
+
+**Battles**
+
+- Fixed: a save the host made while the friend's soldier was moving was lost without a word. In Iron Man, "Save and quit" then left the battle unsaved. The game now says why it cannot save yet
+- Fixed: a soldier who walked out of the zone while the host was asked whether to leave was left behind. The mission now goes on
+- Fixed: an order given after End turn is no longer cut off by the end of the turn
+- If the friend cannot load a battle, or quits to the main menu, the host is told, commands all soldiers, and End turn does not wait. Their Reload map button brings them back in
+- The friend sees the mission's goals change, and the notices the host sees, such as a soldier panicking or bleeding
+
+**World map**
+
+- While you have a yes/no question open, the friend's orders are answered with "busy". They can give them again a moment later
+- The friend can no longer launch a dropship while you change its crew or equipment
+- If the connection drops while the friend downloads the map, their old map stays paused until they are back
+- Items moved in a soldier's pack show up in the right place at once, and the list of past fights stays up to date
+- Fixed: a short hitch on both PCs about every 11 seconds while the clock runs
+
+**Panel and texts**
+
+- Messages no longer cover each other, and the F6 window fits on a 1280x720 screen
+- The mouse wheel over the F6 window no longer changes the floor in a battle, and Enter on a message no longer opens the chat
+- Several texts said something that was not true, for example that your clock is paused in a battle
+
 ## 0.2.0 (25 December 2026)
 
 Checked with the mod's own offline tests only. Nobody has played this version yet.

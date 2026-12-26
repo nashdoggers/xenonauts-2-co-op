@@ -113,6 +113,96 @@ namespace X2Coop.UI
 
         private static void ProbePass(EventType type, int height, float scale)
         {
+            InPass(type, () =>
+            {
+                bool shown = _visible;
+                _visible = false; // the strip and banner; the window needs Unity's own window pass
+                try { DrawAt(height * 16f / 9f / scale, height / scale, scale); }
+                finally { _visible = shown; }
+                DrawByHand(height / scale);
+                if (_focusNext && type == EventType.Repaint) { _focusNext = false; GUI.FocusControl(IpControlName); _drawn = null; }
+            });
+        }
+
+        /// <summary>The F6 window where it opens, on a screen this high.</summary>
+        private static void DrawByHand(float screen)
+        {
+            GUISkin game = GUI.skin;
+            GUI.skin = _skin;
+            _screenHeight = screen;
+            GUILayout.BeginArea(new Rect(8, 130, Width, Mathf.Max(200f, _contentHeight + 34f)), GUIContent.none, _skin.window);
+            DrawBody();
+            GUILayout.EndArea();
+            GUI.skin = game;
+        }
+
+        // ---- for PanelFixProbe ----
+
+        internal static string HelpNow { get { return _view.Help; } }
+
+        /// <summary>A layout and a repaint pass, this many times: heights settle one pass after they are measured.</summary>
+        internal static void ProbeByHand(Action draw, int times)
+        {
+            for (int i = 0; i < times; i++) { InPass(EventType.Layout, draw); InPass(EventType.Repaint, draw); }
+        }
+
+        /// <summary>Opens the window with the mouse on it or beside it, or puts it back where it was.</summary>
+        internal static void ProbeWindow(bool open, bool atMouse)
+        {
+            Vector2 m = MouseInPanelUnits();
+            _visible = open;
+            _winRect = !open ? new Rect(8, 130, Width, 200) : new Rect(atMouse ? m.x - 20f : m.x + 300f, m.y - 20f, Width, 200);
+        }
+
+        /// <summary>The pause line, the hint and the notice on a screen this wide, with the window open where it opens or closed.</summary>
+        internal static void ProbeMessages(float screen, bool window)
+        {
+            bool shown = _visible;
+            Rect at = _winRect;
+            _visible = window;
+            _winRect = ProbeWindowAt;
+            GuestHintView hint = _runner.GetComponent<GuestHintView>();
+            try
+            {
+                ProbeByHand(() =>
+                {
+                    EnsureStyles();
+                    Orders.TimeLink.DrawOverlay(screen, _bannerStyle);
+                    if (hint != null && Event.current.type == EventType.Repaint) { hint.DrawAt(screen); }
+                    string notice = Mirror.GuestExit.Text;
+                    if (notice != null) { Mirror.GuestExit.DrawAt(notice, screen); }
+                }, 2);
+            }
+            finally { _visible = shown; _winRect = at; }
+        }
+
+        internal static readonly Rect ProbeWindowAt = new Rect(8, 130, Width, 500);
+
+        /// <summary>Where the window ends on a screen this high with every section and Details open.</summary>
+        internal static float ProbeBottom(float screen)
+        {
+            bool[] open = Sections.ConvertAll(s => s.Open).ToArray();
+            bool details = _details;
+            float height = _screenHeight;
+            Rect at = _winRect;
+            Sections.ForEach(s => s.Open = true);
+            _details = true;
+            _winRect = ProbeWindowAt;
+            try { ProbeByHand(() => { EnsureStyles(); DrawByHand(screen); }, 8); }
+            finally
+            {
+                for (int i = 0; i < open.Length; i++) { Sections[i].Open = open[i]; }
+                _details = details;
+                _screenHeight = height;
+                _winRect = at;
+            }
+            return ProbeWindowAt.y + _contentHeight + 34f;
+        }
+
+        internal static string ProbeSections { get { return string.Join(", ", Sections.FindAll(s => s.Shown).ConvertAll(s => s.Title).ToArray()); } }
+
+        private static void InPass(EventType type, Action draw)
+        {
             // What Unity does natively around OnGUI: a GUI state, then BeginGUI ... EndGUI.
             if (_guiState == null)
             {
@@ -124,21 +214,7 @@ namespace X2Coop.UI
             try
             {
                 Call("BeginGUI", 0, 726301, 1);
-                try
-                {
-                    bool shown = _visible;
-                    _visible = false; // the strip and banner; the window needs Unity's own window pass
-                    try { DrawAt(height * 16f / 9f / scale, height / scale, scale); }
-                    finally { _visible = shown; }
-                    GUISkin game = GUI.skin;
-                    GUI.skin = _skin;
-                    _screenHeight = height / scale;
-                    GUILayout.BeginArea(new Rect(8, 130, Width, Mathf.Max(200f, _contentHeight + 34f)), GUIContent.none, _skin.window);
-                    DrawBody();
-                    if (_focusNext && type == EventType.Repaint) { _focusNext = false; GUI.FocusControl(IpControlName); _drawn = null; }
-                    GUILayout.EndArea();
-                    GUI.skin = game;
-                }
+                try { draw(); }
                 finally { Call("EndGUI", 1); }
             }
             finally

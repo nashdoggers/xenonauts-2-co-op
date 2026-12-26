@@ -42,6 +42,7 @@ namespace X2Coop.Battle
 
         private static readonly OrderQueue Queue = new OrderQueue();
         private static bool _on, _hooked, _again, _inside, _forced;
+        private static bool _had;         // commanded the battle on screen, until the host stops that or another copy is loaded
         private static bool _cut;         // commanding when the connection was lost, waiting for it to come back
         private static int _running;      // the soldier whose order the host has
         private static int _blast;        // the soldier who may set off a charge near friends with the next click
@@ -63,12 +64,14 @@ namespace X2Coop.Battle
         internal static void Tick()
         {
             BattleSquadMsg s = BattleRequests.Squad;
-            bool on = BattleMirror.Watching && s != null;
+            bool watching = BattleMirror.Watching, on = watching && s != null;
             if (!_hooked) { _hooked = true; BattleRequests.Answered += OnAnswer; }
+            // A download that is cut off gives this same battle back, so a download does not end it.
+            _had = on || (_had && (watching ? Rejoin.Busy : BattleWatch.IsBattle(SaveReceiver.OldCopy)));
+            _cut = _had && !on && watching;
             if (on != _on)
             {
                 _on = on;
-                _cut = !on && Rejoin.Busy;
                 _round = -1;
                 Queue.Clear();
                 Log.Info("battle-clicks: " + (on ? "the guest can command in the battle" : _cut ? "off until the connection is back" : "off"));
@@ -78,7 +81,6 @@ namespace X2Coop.Battle
             if (!on)
             {
                 // No orders without the host, but the guest may still look around its copy of the battle.
-                _cut &= BattleMirror.Watching && Rejoin.Busy;
                 if (!_cut) { BattleView.Set(false, null); }
                 else if (now >= _nextCheck) { _nextCheck = now + CheckEvery; BattleView.Set(true, Battle); }
                 return;
@@ -155,11 +157,16 @@ namespace X2Coop.Battle
 
         internal static Entity Local(World w, int hostId)
         {
-            int id = Replication.StateApplier.Map.GuestIdLive(hostId);
+            Replication.EntityIdMap map = Replication.StateApplier.Map; // none while a fresh copy is on its way
+            int id = map == null ? -1 : map.GuestIdLive(hostId);
             return id >= 0 && w.EntityManager.IsAlive(id) ? w.EntityManager.GetEntity(id) : null;
         }
 
-        private static int HostId(Entity e) { return e == null || !e.IsAlive() ? -1 : Replication.StateApplier.Map.HostIdLive(e.ID); }
+        private static int HostId(Entity e)
+        {
+            Replication.EntityIdMap map = Replication.StateApplier.Map;
+            return map == null || e == null || !e.IsAlive() ? -1 : map.HostIdLive(e.ID);
+        }
 
         private static bool Soldier(Entity e, out BattleSoldier found)
         {
@@ -390,7 +397,7 @@ namespace X2Coop.Battle
 
         // ---- what the battle screen changes without a command ----
 
-        private static bool Here(World w) { return MirrorState.Active && BattleWatch.IsBattle(w) && ReferenceEquals(w, Battle); }
+        private static bool Here(World w) { return BattleMirror.Held(w); }
 
         // The player did this in the battle on screen; not the host's data coming in, not the game's own set-up.
         private static bool Clicked(Entity e)

@@ -203,16 +203,17 @@ namespace X2Coop.Session
         /// <summary>
         /// T3.6: guest-originated notices. GuestMirrorLost means the guest's
         /// mirror world died mid-session (it detached, suppression still
-        /// armed) - bookkeeping only; the guest's Resync press / reconnect is
-        /// the recovery path, the host takes no action itself.
+        /// armed). The guest's Resync press / reconnect is the recovery path;
+        /// a host in the battle the guest just left stops waiting for it.
         /// </summary>
         private static void HandleSessionNotice(int peerId, SessionNoticeMsg notice)
         {
             if (peerId != _guestPeerId) { return; }
             if (notice.Notice == SessionNoticeKind.GuestMirrorLost)
             {
-                Log.Info("session host: guest mirror lost (its strategy world"
+                Log.Info("session host: guest mirror lost (its copy of our world"
                     + " died mid-session) - awaiting explicit resync");
+                Battle.BattleWatch.GuestLeft();
             }
         }
 
@@ -337,6 +338,7 @@ namespace X2Coop.Session
             }
             if (ready.Status == GuestReadyStatus.Ready)
             {
+                Battle.BattleWatch.NoteShown();
                 // T5.2: buffered join-window deltas (all seq > baselineSeq)
                 // flush ordered ahead of the live stream. An over-cap buffer
                 // was dropped - the guest's world is missing those ops, so
@@ -381,9 +383,14 @@ namespace X2Coop.Session
                     + peerId + " ignored");
                 return;
             }
-            if (Battle.BattleWatch.Live != null && Battle.BattleWatch.Asked)
+            // Left: it quit from this battle to its main menu, and "Reload map" is its way back in.
+            // Blind: it could not load the battle. Only the player gets another try; its game asking by itself waits for a later round.
+            bool byPlayer = resync.Reason == ResyncReason.ManualRequest;
+            if (Battle.BattleWatch.Live != null && (Battle.BattleWatch.Asked || Battle.BattleWatch.Left || (byPlayer && Battle.BattleWatch.Blind)))
             {
-                if (MaySendSave(peerId)) { Battle.BattleWatch.TakeResync(); }
+                if (!MaySendSave(peerId)) { return; }
+                if (byPlayer) { Battle.BattleWatch.LetTryNow(); }
+                Battle.BattleWatch.TakeResync();
                 return;
             }
             if (!ScreenGuard.IsOnStrategy || _returnDue)
@@ -391,6 +398,7 @@ namespace X2Coop.Session
                 // Nothing to stream, and a frozen clock would only time out. The guest
                 // asks again when it hears HostReturned.
                 Log.Info("session host: ResyncReq while off the map - waiting for the guest to ask again");
+                if (byPlayer) { Battle.BattleWatch.WantsBack(); }
                 return;
             }
             if (!MaySendSave(peerId)) { return; }

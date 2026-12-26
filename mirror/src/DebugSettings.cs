@@ -163,6 +163,11 @@ namespace X2Coop
     ///   x2coop.deltaHeavyMs=&lt;ms&gt;            T5.2 heavy-type rate cap
     ///                                       interval (default 1000, clamped
     ///                                       50..60000).
+    ///   x2coop.timelineFlags=0              Host: send the campaign's timeline
+    ///                                       whole (half a megabyte) when an
+    ///                                       alien wave has come, as 0.2.0
+    ///                                       did, not only its flags
+    ///                                       (Replication/TimelineFlags.cs).
     ///   x2coop.deltaJoinCapKB=&lt;KB&gt;          T5.2 join-window delta buffer
     ///                                       cap (default 5520 ~= R9 30 s
     ///                                       speed-3 budget; 1024..65536).

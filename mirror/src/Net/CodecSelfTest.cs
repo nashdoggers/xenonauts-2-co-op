@@ -226,6 +226,7 @@ namespace X2Coop.Net
                 BattleCuesMsg.Sample(sessionId),
                 BattleBlastsMsg.Sample(sessionId),
                 BattleTalkMsg.Sample(sessionId),
+                BattleGoalsMsg.Sample(sessionId),
                 BattleSample.Squad(sessionId),
                 BattleSample.Order(sessionId),
                 BattleSample.Result(sessionId),

@@ -211,6 +211,8 @@ namespace X2Coop.Replication
             /// the standalone op replays last).
             /// </summary>
             public bool FromCreate;
+            /// <summary>A long timeline the guest has, where only flags changed: see TimelineFlags.</summary>
+            public bool FlagsOnly;
         }
 
         /// <summary>Pending per-frame mutation record (dict value).</summary>
@@ -221,6 +223,7 @@ namespace X2Coop.Replication
             public int ComponentId;
             public bool Added;
             public IComponent Next;   // null = removal
+            public bool FlagsOnly;    // set by PollInPlace; any other change of the component clears it
         }
 
         // ---- session-scoped counters (Reset on session end) ---------------
@@ -366,6 +369,7 @@ namespace X2Coop.Replication
             }
             _muts.Clear();
             _inPlace.Clear();
+            _lines.Clear();
             _inPlaceWatch.Reset();
             _creates.Clear();
             _deletes.Clear();
@@ -475,6 +479,7 @@ namespace X2Coop.Replication
                     // last write wins: keep the newest (added, nextC) pair.
                     r.Added = added;
                     r.Next = nextC;
+                    r.FlagsOnly = false;
                     Perf.Add(Perf.Part.Hook, perf);
                     return;
                 }
@@ -634,12 +639,32 @@ namespace X2Coop.Replication
             typeof(Xenonauts.Strategy.Components.MissionComponent),
         };
         private static readonly Dictionary<long, int> _inPlace = new Dictionary<long, int>(); // mark of what was last sent
+        private static readonly Dictionary<long, ulong> _lines = new Dictionary<long, ulong>(); // print of each timeline as the guest has it
+        private static readonly List<global::Strategy.Data.EntityEffects.PrerequisiteClockStepEffect> _steps = new List<global::Strategy.Data.EntityEffects.PrerequisiteClockStepEffect>();
         private static readonly Stopwatch _inPlaceWatch = new Stopwatch();
 
         /// <summary>A watched component is being sent as it is now, so the next look must not send it again.</summary>
         private static void NoteSent(int eid, int compId, IComponent live)
         {
-            if (InPlaceMark.TryGet(live, out int mark)) { _inPlace[((long)eid << 32) | (uint)compId] = mark; }
+            long key = ((long)eid << 32) | (uint)compId;
+            if (InPlaceMark.TryGet(live, out int mark)) { _inPlace[key] = mark; }
+            NoteLine(key, live);
+        }
+
+        private static void NoteLine(long key, IComponent live)
+        {
+            if (live is Xenonauts.Strategy.Components.TimelineComponent line) { _steps.Clear(); _lines[key] = InPlaceMark.Steps(line, _steps); }
+        }
+
+        /// <summary>x2coop.timelineFlags=0 on the host: every change of the timeline goes whole, as in 0.2.0.</summary>
+        private static bool FlagsWillDo(long key, int eid, IComponent live)
+        {
+            var line = live as Xenonauts.Strategy.Components.TimelineComponent;
+            if (line == null) { return false; }
+            _steps.Clear();
+            ulong now = InPlaceMark.Steps(line, _steps);
+            bool known = _lines.TryGetValue(key, out ulong sent);
+            return TimelineFlags.Enough(DebugSettings.GetInt("timelineFlags", 1) != 0, known, sent, now, _steps.Count, _createIds.Contains(eid));
         }
 
         /// <summary>
@@ -671,9 +696,10 @@ namespace X2Coop.Replication
                         if (_inPlace.TryGetValue(key, out int was) && was == now) { continue; }
                         if (_muts.ContainsKey(key)) { continue; } // already on its way; DrainFrame records it
                         _inPlace[key] = now;
-                        if (first) { continue; }
-                        _muts[key] = new MutRec { EntityId = eid, ComponentId = compId, Added = true, Next = live };
-                        Log.Info("capture: in-place change " + type.Name + " entity=" + eid);
+                        if (first) { NoteLine(key, live); continue; }
+                        bool flags = FlagsWillDo(key, eid, live);
+                        _muts[key] = new MutRec { EntityId = eid, ComponentId = compId, Added = true, Next = live, FlagsOnly = flags };
+                        Log.Info("capture: in-place change " + type.Name + " entity=" + eid + (flags ? " (flags)" : string.Empty));
                     }
                 }
                 if (first) { Log.Info("capture: in-place baseline n=" + _inPlace.Count + " tookMs=" + _inPlaceWatch.ElapsedMilliseconds); }
@@ -710,6 +736,7 @@ namespace X2Coop.Replication
             _deletes.Clear();
             _createIds.Clear();
             _inPlace.Clear(); // the next look records what this save holds
+            _lines.Clear();
             _inPlaceWatch.Reset();
         }
 
@@ -884,6 +911,7 @@ namespace X2Coop.Replication
                     // EnrichCreate leaves this component to us; a new entity's
                     // first Position must not ride the slower position lane.
                     FromCreate = _createIds.Contains(r.EntityId),
+                    FlagsOnly = r.FlagsOnly && ReferenceEquals(live, r.Next) && !_createIds.Contains(r.EntityId),
                 });
                 NoteSent(r.EntityId, r.ComponentId, live);
             }

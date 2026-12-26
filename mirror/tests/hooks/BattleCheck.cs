@@ -289,7 +289,275 @@ internal static partial class PackCheck
         Deliver(slow);
         string rest = Differ();
         Check("battle, its last position arrives after that", rest == "" && slow.Length == 1, rest + slow.Length + " packets");
+        Alone(orders);
+        BattleHands(orders);
         AccessTools.Field(orders, "_world").SetValue(null, null);
+    }
+
+    /// <summary>A guest who leaves the battle, comes back, or cannot load it: who waits for whom on the host.</summary>
+    private static void Alone(Type orders)
+    {
+        Type watch = Mod("BattleWatch");
+        Action<string, object> set = (field, value) => AccessTools.Field(watch, field).SetValue(null, value);
+        object vote = AccessTools.Field(orders, "Vote").GetValue(null);
+        Action waits = () => AccessTools.Method(vote.GetType(), "SetHost").Invoke(vote, new object[] { true });
+        Action sent = () => { set("_battle", new WeakReference<World>(_host)); foreach (string f in new[] { "_asked", "_open", "_offered" }) { set(f, true); } waits(); };
+        Func<string> now = () => (See("BattleWatch", "Blind") + " " + See("BattleWatch", "Left") + " " + AccessTools.PropertyGetter(vote.GetType(), "Host").Invoke(vote, null)).Replace("True", "yes").Replace("False", "no");
+        Action<string, string> check = (what, wanted) => Check("battle, " + what, now() == wanted && Said.Count == 0, "blind, left, host waits: " + now() + ", not " + wanted + "; the mod said: " + string.Join(" | ", Said.Take(3).ToArray()));
+
+        Said.Clear();
+        Do("BattleWatch", "Reset");
+        sent();
+        Do("BattleWatch", "GuestLeft");
+        check("a guest who left the map before it is still waited for", "no no yes");
+        Do("BattleWatch", "NoteShown");
+        check("a guest who sees the battle", "no no yes");
+        Do("BattleWatch", "GuestLeft");
+        check("a guest who quits from it: nobody waits, the host's End turn is taken back", "yes yes no");
+        Check("battle, nothing is sent to a guest who left", !(bool)See("BattleWatch", "Open") && !(bool)See("BattleWatch", "Asked"), "the stream is open");
+        Do("BattleWatch", "Reset");
+        set("_battle", new WeakReference<World>(_host));
+        check("the host loads a save of the battle: the guest has still left", "yes yes no");
+        Do("BattleWatch", "TakeResync");
+        check("the guest asks to come back", "no no no");
+        sent();
+        Do("BattleWatch", "NoteShown");
+        check("it is back, and the host waits for it again", "no no yes");
+        Do("BattleWatch", "NoteFailed", "test");
+        Said.RemoveAll(s => s.Contains("can not see this battle")); // meant
+        check("a copy that fails: nobody waits, the host's End turn is taken back", "yes no no");
+        Asks(set);
+        Turns(orders, set, waits);
+        Do("BattleWatch", "Reset");
+        check("the next battle", "no no no");
+        Quits("GroundCombatWorld", false, "the host forgets the request of a guest who quits from the battle, so must the guest");
+        Quits("StrategyWorld", true, "the host still answers the request of a guest who quits from the map");
+        Asks();
+    }
+
+    /// <summary>When the guest gets another copy of a battle it could not load, or left: by its Reload button, by its game's own requests, by itself.</summary>
+    private static void Asks()
+    {
+        const int guest = 7;
+        Type watch = Mod("BattleWatch"), session = Mod("SessionHost"), request = Mod("ResyncReqMsg");
+        Action<string, object> set = (field, value) => AccessTools.Field(watch, field).SetValue(null, value);
+        FieldInfo runner = AccessTools.Field(session, "_runner"), seat = AccessTools.Field(session, "_guestPeerId"), map = AccessTools.Field(Mod("ScreenGuard"), "_strategy"), reason = AccessTools.Field(request, "Reason");
+        object runnerWas = runner.GetValue(null), seatWas = seat.GetValue(null), mapWas = map.GetValue(null);
+        World geo = new GlobalWorldConfiguration().Build();
+        geo.Name = "StrategyWorld";
+        var h = new Harmony("asks-check");
+        Func<string, HarmonyMethod> mine = n => new HarmonyMethod(typeof(PackCheck).GetMethod(n, Any));
+        h.Patch(AccessTools.Method(watch, "Ready"), mine("Yes")); // it asks the game's screens
+        h.Patch(AccessTools.Method(watch, "Round"), mine("Zero"));
+        h.Patch(AccessTools.Method(Mod("SaveStreamer"), "QueueOnAccept"), mine("Reached"));
+        Action<string> asks = why =>
+        {
+            ((Queue<long>)Of(See("SessionHost", "_saveRequests"), "_at")).Clear(); // only so many a minute
+            object m = Activator.CreateInstance(request, true);
+            reason.SetValue(m, Enum.Parse(reason.FieldType, why));
+            Do("SessionHost", "HandleResyncReq", guest, m);
+        };
+        Action<string, bool> gets = (what, wanted) =>
+        {
+            _reached = 0;
+            Do("BattleWatch", "Tick", _runner);
+            Check("battle, " + what, _reached == (wanted ? 1 : 0) && Said.Count == 0, (_reached == 0 ? "no copy goes out" : "a copy goes out") + "; the mod said: " + string.Join(" | ", Said.Take(3).ToArray()));
+        };
+        Action fails = () => { Do("BattleWatch", "NoteFailed", "test"); Said.RemoveAll(s => s.Contains("can not see this battle")); }; // meant
+        Action opens = () => set("_battle", new WeakReference<World>(_host)), closes = () => Do("BattleWatch", "Reset");
+        Action sees = () => { set("_open", true); Do("BattleWatch", "NoteShown"); };
+        Func<int> notices = () => _host.QueuedEvents.OfType<Common.UI.Toasts.ShowToastCommand>().Count();
+        try
+        {
+            runner.SetValue(null, _runner);
+            seat.SetValue(null, guest);
+            closes();
+            opens();
+            gets("the guest gets a copy", true);
+            fails();
+            gets("a copy that failed is not sent again in the same round", false);
+            asks("SaveLoadFailed");
+            gets("nor because the guest's game asks by itself", false);
+            asks("ManualRequest");
+            gets("the guest presses Reload map after a failed copy: one more, at once", true);
+            fails();
+            gets("and only one", false);
+            asks("ManualRequest");
+            gets("a third one", true);
+            fails();
+            asks("SaveLoadFailed");
+            gets("three copies have failed: no more by itself", false);
+            asks("ManualRequest");
+            gets("three copies have failed, and the guest presses Reload map", true);
+            fails();
+            gets("and again only one", false);
+
+            // The host loads a save of the battle: for a while it has no battle at all.
+            closes();
+            opens();
+            gets("the battle from the save", true);
+            sees();
+            closes();
+            Do("BattleWatch", "GuestLeft");
+            opens();
+            gets("a guest who quits while the host loads a save of the battle is left in its menu", false);
+            asks("ManualRequest");
+            gets("until it presses Reload map", true);
+            sees();
+            closes();
+            opens();
+            int told = notices();
+            Do("BattleWatch", "GuestLeft");
+            Check("battle, a battle that is still being set up takes no notice", notices() == told, notices() - told + " more");
+            gets("the same when the new battle is there but not ready", false);
+            closes();
+            asks("SaveLoadFailed");
+            opens();
+            gets("a request the guest's game makes by itself does not bring it back", false);
+            closes();
+            asks("ManualRequest");
+            opens();
+            gets("Reload map pressed while the host loads: the guest gets the battle when it is there", true);
+
+            // The map ends all that.
+            sees();
+            closes();
+            map.SetValue(null, new WeakReference<World>(geo));
+            Do("BattleWatch", "Tick", _runner);
+            map.SetValue(null, null);
+            opens();
+            Do("BattleWatch", "GuestLeft");
+            gets("a guest who quits from the map or an older battle is still brought into the next one", true);
+        }
+        finally
+        {
+            h.UnpatchAll("asks-check");
+            closes();
+            set("_left", false);
+            set("_seen", false);
+            map.SetValue(null, mapWas);
+            seat.SetValue(null, seatWas);
+            runner.SetValue(null, runnerWas);
+            GC.KeepAlive(geo);
+        }
+    }
+
+    /// <summary>A battle that failed to load for the last time: "Reload map" gets another copy, a request of the guest's own game does not.</summary>
+    private static void Asks(Action<string, object> set)
+    {
+        FieldInfo runner = AccessTools.Field(Mod("SessionHost"), "_runner");
+        object before = runner.GetValue(null);
+        runner.SetValue(null, _runner);
+        Func<string, string> ask = why =>
+        {
+            set("_failed", 3);
+            object msg = Activator.CreateInstance(Mod("ResyncReqMsg"), true);
+            FieldInfo reason = AccessTools.Field(msg.GetType(), "Reason");
+            reason.SetValue(msg, Enum.Parse(reason.FieldType, why));
+            Do("SessionHost", "HandleResyncReq", See("SessionHost", "GuestPeerId"), msg);
+            return "failed " + See("BattleWatch", "_failed") + ", not in it " + See("BattleWatch", "Blind");
+        };
+        try
+        {
+            foreach (string own in new[] { "SaveLoadFailed", "HostRequested" })
+            {
+                string so = ask(own);
+                Check("battle, a copy that always fails is not asked for by the game itself: " + own, so == "failed 3, not in it True", so);
+            }
+            string now = ask("ManualRequest");
+            Check("battle, Reload map gets another copy of a battle that failed to load", now == "failed 2, not in it True", now); // one more try, and the host goes on alone until it is on its way
+        }
+        finally { runner.SetValue(null, before); set("_failed", 1); }
+
+        // The firewall asks when the guest's copy keeps failing. The host must not take that for the player.
+        var h = new Harmony("ask-check");
+        h.Patch(AccessTools.Method(Mod("SessionClient"), "RequestResync", new[] { Mod("ResyncReason"), typeof(string) }), new HarmonyMethod(typeof(PackCheck).GetMethod("TakeReason", Any)));
+        FieldInfo hits = Mod("MirrorFirewall").GetField("ExceptionHits", Any), last = Mod("MirrorFirewall").GetField("_hitsAtLastResync", Any), news = Mod("MirrorFirewall").GetField("_pendingHits", Any);
+        object[] was = { hits.GetValue(null), last.GetValue(null) };
+        try
+        {
+            _reason = "none";
+            hits.SetValue(null, 50);
+            news.SetValue(null, 50);
+            Do("MirrorFirewall", "Tick");
+            Check("battle, a request of the firewall is not the player's", _reason == "HostRequested", _reason);
+        }
+        finally
+        {
+            hits.SetValue(null, was[0]);
+            last.SetValue(null, was[1]);
+            h.UnpatchAll("ask-check");
+            Said.RemoveAll(s => s.Contains("firewall:")); // meant
+        }
+    }
+
+    private static string _reason;
+    private static bool TakeReason(object __0, ref bool __result) { _reason = __0.ToString(); __result = false; return false; }
+
+    /// <summary>The host waits for the friend and then takes the command away, or the friend is gone. And who may still come into the battle.</summary>
+    private static void Turns(Type orders, Action<string, object> set, Action waits)
+    {
+        object choices = Mod("BattleSwitches").GetField("Choices", Any).GetValue(null);
+        FieldInfo role = AccessTools.Field(Mod("NetTransport"), "_role"), world = AccessTools.Field(orders, "_world"), seat = Mod("SessionHost").GetField("_guestPeerId", Any);
+        object wire = AccessTools.PropertyGetter(_runner.GetType(), "Transport").Invoke(_runner, null), alone = role.GetValue(wire), friend = seat.GetValue(null), battle = world.GetValue(null);
+        Action<bool> command = on => AccessTools.Method(choices.GetType(), "SetCommand").Invoke(choices, new object[] { on });
+        var h = new Harmony("turn-check");
+        h.Patch(AccessTools.Method(orders, "BattleWorld"), new HarmonyMethod(typeof(PackCheck).GetMethod("HostWorld", Any)));
+        Func<string> told = () =>
+        {
+            world.SetValue(null, _host);
+            AccessTools.Field(orders, "_session").SetValue(null, Talk);
+            waits();
+            int before = _host.QueuedEvents.Count;
+            Do("BattleOrders", "HostTick", _runner, 0f);
+            var toast = _host.QueuedEvents.Count > before ? _host.QueuedEvents.Last() as Common.UI.Toasts.ShowToastCommand : null;
+            return toast == null ? "nothing" : toast.Message;
+        };
+        try
+        {
+            role.SetValue(wire, Enum.Parse(role.FieldType, "Host"));
+            command(false);
+            string kept = told();
+            command(true);
+            seat.SetValue(null, -1);
+            string gone = told();
+            Check("battle, a friend who lost the command is not called gone", kept.StartsWith("Your friend no longer commands") && gone.StartsWith("Your friend is out of the battle"), kept + " / " + gone);
+        }
+        finally
+        {
+            h.UnpatchAll("turn-check");
+            command(true);
+            seat.SetValue(null, friend);
+            role.SetValue(wire, alone);
+            world.SetValue(null, battle);
+            Do("BattleOrders", "HostReady", false);
+        }
+
+        bool during = (bool)See("BattleWatch", "Joinable");
+        Entity mission = _host.CreateEntity();
+        mission.TagAs(GroundCombatConstants.MISSION_CONCLUDING_TAG, false);
+        bool after = (bool)See("BattleWatch", "Joinable");
+        mission.Delete();
+        Check("battle, a friend gets into it until the mission is over", during && !after, "during " + during + ", after " + after);
+    }
+
+    /// <summary>The guest asks for a fresh copy and quits to its main menu before that comes.</summary>
+    private static void Quits(string world, bool stillAsked, string what)
+    {
+        World copy = new GlobalWorldConfiguration().Build();
+        copy.Name = world; // as the game names it
+        FieldInfo mode = Mod("MirrorState").GetField("Mode", Any), mirror = AccessTools.Field(Mod("SaveReceiver"), "_mirrorWorld");
+        object before = mode.GetValue(null);
+        mode.SetValue(null, Enum.Parse(mode.FieldType, "Active"));
+        mirror.SetValue(null, new WeakReference<World>(copy));
+        Do("SessionClient", "NoteResyncSent");
+        Do("SaveReceiver", "DetachMirror", "test");
+        Check("battle, " + what, (bool)See("SessionClient", "ResyncRequestInFlight") == stillAsked && mode.GetValue(null).ToString() == "Detached",
+            "asked " + See("SessionClient", "ResyncRequestInFlight") + ", " + mode.GetValue(null));
+        AccessTools.Field(Mod("SessionClient"), "_resyncOutstanding").SetValue(null, false);
+        mode.SetValue(null, before);
+        Said.RemoveAll(s => s.Contains("detached")); // meant
+        GC.KeepAlive(copy);
     }
 
     private static object Order(Type type, string action, long number)

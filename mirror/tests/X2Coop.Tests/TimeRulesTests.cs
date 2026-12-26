@@ -67,6 +67,26 @@ namespace X2Coop.Tests
         }
 
         [Fact]
+        public void ThePauseLine_NamesSpaceOnlyWhereItLetsTimeGoOn()
+        {
+            foreach (TimeRule rule in new[] { TimeRule.HostOnly, TimeRule.GuestPauses, TimeRule.Either })
+            {
+                Assert.Null(TimeRules.PauseText(false, PausedBy.None, rule));
+                foreach (PausedBy by in new[] { PausedBy.Host, PausedBy.Guest, PausedBy.Host | PausedBy.Guest })
+                {
+                    TimePlan plan = TimeRules.Judge(rule, by, 1, TimeAction.Resume, 0);
+                    bool goesOn = plan.Answer == TimeAnswer.Done && plan.Holds == PausedBy.None;
+                    Assert.True(goesOn == TimeRules.PauseText(false, by, rule).Contains("Space"), rule + " " + by);
+                    Assert.True(TimeRules.PauseText(true, by, rule).EndsWith("Pick a speed to go on.", System.StringComparison.Ordinal)); // the host always may
+                }
+            }
+            Assert.True(TimeRules.PauseText(true, PausedBy.Host, TimeRule.Either).StartsWith("Paused by you", System.StringComparison.Ordinal));
+            Assert.True(TimeRules.PauseText(true, PausedBy.Guest, TimeRule.Either).StartsWith("Paused by the guest", System.StringComparison.Ordinal));
+            Assert.True(TimeRules.PauseText(false, PausedBy.Guest, TimeRule.Either).StartsWith("Paused by you", System.StringComparison.Ordinal));
+            Assert.True(TimeRules.PauseText(false, PausedBy.Host, TimeRule.Either).StartsWith("Paused by the host", System.StringComparison.Ordinal));
+        }
+
+        [Fact]
         public void BadValuesAreDropped()
         {
             var sid = System.Guid.NewGuid();

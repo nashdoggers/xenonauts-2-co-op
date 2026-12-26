@@ -345,6 +345,8 @@ namespace X2Coop.Orders
             text = string.Empty;
             // The player may be deciding about these very aircraft. Their window comes first.
             if (Session.MapClock.Shows(w, StrategyUIStates.Modal)) { return AircraftAnswer.Busy; }
+            // Going home and patrolling go on: a box left open must not cost a squadron its fuel.
+            if ((m.Action == AircraftAction.Launch || m.Action == AircraftAction.Redirect) && Session.HostHands.Deciding(w)) { return AircraftAnswer.Busy; }
             Scan(w);
 
             Entry target = null;
@@ -373,6 +375,7 @@ namespace X2Coop.Orders
                 if (!a.Item.CanOrder) { text = a.Item.Name + ": " + a.Item.Status; return AircraftAnswer.Refused; }
                 planes.Add(a.E);
             }
+            if (HostHasThem(w, planes)) { return AircraftAnswer.Busy; }
             // The check only looks at the target when it is a mission, so a map point can be checked
             // against the home base and nothing is created for an order that is refused.
             Result can = AlienGroundMission.OnCanLaunch(planes, target != null ? target.E : planes[0].HomeBase().Value);
@@ -392,6 +395,17 @@ namespace X2Coop.Orders
                 return AircraftAnswer.AskedHost;
             }
             return AircraftAnswer.Failed;
+        }
+
+        /// <summary>
+        /// The host's hangar, armory and soldiers screens, "to which base?" included, go on with what they saw when they opened.
+        /// Used on an aircraft that has left since, they take its crew out in the air or give it another hangar.
+        /// </summary>
+        private static bool HostHasThem(World w, List<Entity> planes)
+        {
+            if (Session.MapClock.Shows(w, StrategyUIStates.AircraftEditor)) { return true; }
+            return (Session.MapClock.Shows(w, StrategyUIStates.Armory) || Session.MapClock.Shows(w, StrategyUIStates.SoldiersManage))
+                && planes.Any(p => p.DropshipIdentifier().IsNot(Xenonauts.Common.Components.DropshipIdentifier.None()));
         }
 
         private static AircraftAnswer Command(World w, AircraftOrderMsg m, Entry target, out string text)

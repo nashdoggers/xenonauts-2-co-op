@@ -44,6 +44,11 @@ namespace X2Coop.Battle
         private static int _failed;   // times the guest could not show this battle
         private static int _failRound; // the round it last failed in: try again in a later one
         private const int MaxFails = 3;
+        // The guest had this battle on its screen, or the one before the host loaded a save. Like _left it ends on the map.
+        private static bool _seen;
+        // The guest quit to its main menu from inside the battle. It gets no copy until it asks for one, also
+        // when the host loads a save of the battle; the host's next visit to the map ends this.
+        private static bool _left;
         private static string _held;
 
         public static bool Enabled { get { return BattleSwitches.Watch; } }
@@ -131,8 +136,10 @@ namespace X2Coop.Battle
             BattleCues.Flush(runner);
             BattleBlasts.Flush(runner);
             BattleTalk.Flush(runner);
+            BattleGoals.Flush(runner);
+            if (ScreenGuard.IsOnStrategy) { _left = _seen = false; }
             World w = Live;
-            if (w == null || _asked || !SessionHost.HasGuest || runner == null) { return; }
+            if (w == null || _asked || _left || !SessionHost.HasGuest || runner == null) { return; }
             if (_failed >= MaxFails || !Ready(w) || (_failed > 0 && Round(w) == _failRound)) { return; }
             _asked = true;
             _offered = true;
@@ -149,9 +156,20 @@ namespace X2Coop.Battle
         {
             if (Live == null) { return false; }
             _asked = false;
+            if (_left) { _left = false; _failed = 0; _failRound = -1; } // it wants to come back: not in a later round, now
             Log.Info("battle-watch: fresh copy wanted, sent at the next safe moment");
             return true;
         }
+
+        /// <summary>The player pressed "Reload map" and does not see this battle: one more try now, not in a later round.</summary>
+        internal static void LetTryNow()
+        {
+            _failRound = -1;
+            if (_failed >= MaxFails) { _failed = MaxFails - 1; }
+        }
+
+        /// <summary>The player pressed "Reload map" while there is no battle to send, as when the host loads one: <see cref="Tick"/> sends the next.</summary>
+        internal static void WantsBack() { _left = false; }
 
         /// <summary>
         /// A guest joined while the host is in a battle. It hears that the host is off the map, as a guest who was
@@ -163,12 +181,56 @@ namespace X2Coop.Battle
             _offered = false;
             _failed = 0;
             _failRound = -1;
+            _seen = _left = false;
             SessionHost.NotifyStrategyPresence(false);
             Log.Info("battle-watch: a guest joined during the battle");
         }
 
-        /// <summary>The guest is here but could not load this battle, and no copy is on its way: nobody waits for it.</summary>
-        internal static bool Blind { get { return _failed > 0 && !_asked && !_open && Live != null; } }
+        /// <summary>The guest is here but could not load this battle, or left it, and no copy is on its way: nobody waits for it.</summary>
+        internal static bool Blind { get { return (_failed > 0 || _left) && !_asked && !_open && Live != null; } }
+
+        /// <summary>A guest without a copy of this battle gets one at the next quiet moment. After the mission it waits for the map.</summary>
+        internal static bool Joinable
+        {
+            get
+            {
+                World w = Live;
+                try { return w != null && !(w.Initialized && BattleOrders.MissionOver(w)); }
+                catch { return false; }
+            }
+        }
+
+        /// <summary>The guest left this battle for its main menu and has not asked to come back.</summary>
+        internal static bool Left { get { return _left; } }
+
+        /// <summary>The guest reports a copy on its screen. The copy it was sent last may be the map from before the battle.</summary>
+        internal static void NoteShown() { if (_open && Live != null) { _seen = true; } }
+
+        /// <summary>
+        /// The guest's copy of the host's game closed on its side. If that was this battle, the guest quit from it:
+        /// the host commands everybody and nobody waits. It also counts while the host loads a save and has no battle.
+        /// One who had left the map before the battle is not meant, and is still brought in.
+        /// </summary>
+        internal static void GuestLeft()
+        {
+            if (!_seen || _left || !Enabled || ScreenGuard.IsOnStrategy) { return; }
+            _left = true;
+            World w = Live;
+            if (w == null)
+            {
+                Log.Info("battle-watch: the guest left while the host changes battles, it gets a copy when it asks for one");
+                return;
+            }
+            if (MirrorState.HostJoinFreeze)
+            {
+                // Another copy was on its way. It would pull the player out of the main menu.
+                MirrorState.HostJoinFreeze = false;
+                SaveStreamer.Reset("guest left the battle");
+            }
+            CloseStream();
+            Log.Info("battle-watch: the guest left this battle, it gets a new copy when it asks for one");
+            if (_offered) { BattleOrders.GuestBlind(w, true); } // a battle that is still being set up takes no notice; F6 says it too
+        }
 
         /// <summary>
         /// The guest could not show this battle, or never answered. The battle goes on, the guest stays in the
@@ -183,6 +245,7 @@ namespace X2Coop.Battle
             CloseStream();
             Log.Warn("battle-watch: the guest can not see this battle (" + why + ") n=" + _failed
                 + (_failed < MaxFails ? ", trying again in a later round" : ", not trying again"));
+            BattleOrders.GuestBlind(w, false);
         }
 
         // Nothing of this battle may reach the guest until it has a new copy.
@@ -220,7 +283,7 @@ namespace X2Coop.Battle
             get
             {
                 World w = Live;
-                if (w == null || !SessionHost.HasGuest) { return false; }
+                if (w == null || _left || !SessionHost.HasGuest) { return false; }
                 return _asked ? MirrorState.HostJoinFreeze : _failed == 0 || (_failed < MaxFails && Round(w) != _failRound);
             }
         }
@@ -235,7 +298,7 @@ namespace X2Coop.Battle
         /// <summary>SaveStreamer calls this right before it serializes <paramref name="w"/>.</summary>
         internal static void NoteSerializing(World w)
         {
-            if (IsBattle(w)) { _open = true; BattleCues.NewCopy(); BattleBlasts.NewCopy(); BattleTalk.NewCopy(w); }
+            if (IsBattle(w)) { _open = true; BattleCues.NewCopy(); BattleBlasts.NewCopy(); BattleTalk.NewCopy(w); BattleGoals.NewCopy(); }
         }
 
         /// <summary>

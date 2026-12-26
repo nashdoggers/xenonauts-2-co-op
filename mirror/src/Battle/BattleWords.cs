@@ -32,6 +32,27 @@ namespace X2Coop.Battle
             return soldiers <= 0 ? "half of the soldiers" : soldiers == 1 ? "1 soldier" : soldiers + " soldiers";
         }
 
+        /// <summary>The host ended its turn before the guest did.</summary>
+        internal const string HostWaits = "Waiting for the other player to end their turn. To play on, just give an order.";
+
+        internal const string HostPlaysOn = "You are playing on. Press End turn again when you are done.";
+
+        /// <summary>For the host, who wants to save while something moves behind the menu. The game would say nothing.</summary>
+        internal static string NotSaved(bool moving)
+        {
+            return "Not saved: " + (moving ? "a soldier is still moving." : "the game cannot save right now.") + " Try again in a moment.";
+        }
+
+        /// <summary>For the host, whose Yes to leaving came too late.</summary>
+        internal const string LeftZone = "A soldier left the zone. The mission goes on.";
+
+        /// <summary>For the host: the guest is in the session but not in this battle any more.</summary>
+        internal static string Alone(bool left, bool commands)
+        {
+            return (left ? "Your friend left this battle." : "Your friend cannot see this battle.")
+                + (commands ? " Their soldiers are yours for now. End the turn when you are done." : string.Empty);
+        }
+
         /// <summary>The host clicked a soldier the guest commands.</summary>
         internal static string NotYours(string name)
         {

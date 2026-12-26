@@ -17,7 +17,8 @@ namespace X2Coop.Replication
     /// in <see cref="ReplicationSource"/> does not see it and the guest keeps the old value: shop
     /// prices after a purchase or the market update, soldier training progress, UFO landing counts,
     /// the mission director's region counters, a building's neighbour bonuses, name and portrait
-    /// counters, used callsigns, hints shown, bonuses taken away again. Each of those methods gets a postfix here that notes
+    /// counters, used callsigns, hints shown, bonuses taken away again, the list of fights and who was in them.
+    /// Each of those methods gets a postfix here that notes
     /// the changed component; the next flush sends it as a normal update.
     /// x2coop.inPlaceMarks=0 turns this off.
     /// </summary>
@@ -54,6 +55,14 @@ namespace X2Coop.Replication
             {
                 if (m.Name != "ShowTutorialNotification" && m.Name != "DisableTutorialNotifications") { continue; }
                 Patch(patcher, m.DeclaringType, m.Name, nameof(HintPostfix), Array.ConvertAll(m.GetParameters(), x => x.ParameterType));
+            }
+            // Every air fight and battle is written into the campaign's list, and into that of each aircraft and soldier in it.
+            foreach (Type mission in new[] { typeof(Xenonauts.Strategy.Data.Missions.AirCombatMission), typeof(Xenonauts.Strategy.Data.Missions.GroundCombatMission) })
+            {
+                foreach (string step in new[] { "RegisterGlobalMissionHistory", "RecordMissionOutcome", "RegisterCombatantMissionHistory" })
+                {
+                    Patch(patcher, mission, step, nameof(FightPostfix));
+                }
             }
             // Taking a bonus away again only edits the list it was in: a switched off laboratory kept it on the guest.
             Patch(patcher, typeof(ModifierSystem), "Handle", nameof(ModifierPostfix), typeof(ModifierEvent));
@@ -109,6 +118,21 @@ namespace X2Coop.Replication
         private static void CallsignPostfix(Entity __0)
         {
             try { if (Watching) { Note(__0, typeof(UsedCallsignsComponent)); } }
+            catch (Exception ex) { Fault(ex); }
+        }
+
+        private static void FightPostfix(Entity __0)
+        {
+            try
+            {
+                if (!Watching || __0 == null || __0.World != Session.ScreenGuard.StrategyWorld) { return; }
+                if (__0.HasMissionCombatants())
+                {
+                    foreach (Entity e in __0.MissionCombatants().Values) { Note(e, typeof(CombatantMissionHistoryComponent)); }
+                }
+                var campaign = __0.World.GetSystem<Xenonauts.Common.Systems.CampaignLogicSystem>();
+                if (campaign != null) { Note(campaign.Campaign, typeof(MissionHistoryComponent)); }
+            }
             catch (Exception ex) { Fault(ex); }
         }
 

@@ -105,6 +105,26 @@ namespace X2Coop.Tests
         // ------------------------------------------------------------------
 
         [Fact]
+        public void FullCopy_SendsAgainWhatItHolds_UnderANumberUsedBefore()
+        {
+            var q = new DeltaQueue();
+            q.RecordDelete(7);
+            q.RecordDelete(8);
+            q.CommitStructural();
+            Assert.False(q.Put(Mut(7, 1)));
+            // 7 goes to a new thing in the very frame the copy is cut: the copy has it, its create never comes here.
+            q.Put(Mut(9, 1));
+            q.RecordCreate(10);
+            q.StartFrom(id => id != 8);
+            Assert.Equal(0, q.PendingCount);
+            Assert.Empty(q.Structural);
+            Assert.True(q.Put(Mut(7, 1)));
+            Assert.False(q.Put(Mut(8, 1))); // still nobody's: a late change must not make a ghost on the guest
+            q.RecordCreate(8);
+            Assert.True(q.Put(Mut(8, 1)));
+        }
+
+        [Fact]
         public void Structural_CreateThenDelete_CancelsPair()
         {
             var q = new DeltaQueue();

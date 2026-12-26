@@ -363,6 +363,33 @@ namespace X2Coop.Tests
         }
 
         [Fact]
+        public void HostStopsSharingTheBattle_TheGuestIsNotToldThatItIsLive()
+        {
+            CoopPanelState s = Joined();
+            s.NoteSessionNotice(SessionNoticeKind.HostLeftStrategy);
+            s.NoteHostPlace(HostPlace.Battle);
+            PanelFacts f = Guest("in-session", GuestMap.Live); // InBattle is off once nothing of the battle comes any more
+            f.SilentSeconds = 60;
+            PanelView v = s.Describe(f);
+            Check(v, PanelPhase.HostBusy, "Your friend is in the mission.", PanelActions.Stop);
+            Assert.False(v.Help.Contains("as it happens"));
+        }
+
+        [Fact]
+        public void InTheSameBattle_TheHelpNamesOnlyWhatIsThere()
+        {
+            CoopPanelState guest = Joined(), host = new CoopPanelState();
+            guest.NoteSessionNotice(SessionNoticeKind.HostLeftStrategy);
+            PanelFacts g = Guest("in-session", GuestMap.Live), h = Hosting(guest: true, onMap: false);
+            g.InBattle = h.InBattle = true;
+            Assert.False(guest.Describe(g).Help.Contains("which soldiers are yours")); // a guest who only watches has no such line
+            Assert.False(host.Describe(h).Help.Contains("choose which soldiers"));     // nor the host such a list
+            g.Commands = h.Commands = true;
+            Assert.Contains("which soldiers are yours", guest.Describe(g).Help);
+            Assert.Contains("choose which soldiers", host.Describe(h).Help);
+        }
+
+        [Fact]
         public void HostGoesToAMissionAndBack_TheGuestReadsWhereTheyAre()
         {
             CoopPanelState s = Joined();
@@ -419,6 +446,70 @@ namespace X2Coop.Tests
         }
 
         [Fact]
+        public void HostInABattleTheFriendDoesNotSee_IsTold()
+        {
+            var s = new CoopPanelState();
+            s.NoteGuestMap(true);
+            s.NoteSessionNotice(SessionNoticeKind.GuestMirrorLost); // the friend quit to the menu from inside the battle
+            PanelFacts f = Hosting(guest: true, onMap: false);
+            f.BattleAlone = true;
+            PanelView v = s.Describe(f);
+            Check(v, PanelPhase.HostAway, "Your friend is not in this battle.", PanelActions.Stop);
+            Assert.Contains("all soldiers", v.Help);
+            f.BattleAlone = false; // a new copy is on its way
+            f.HostSending = true;
+            Assert.Equal(PanelPhase.HostSending, s.Describe(f).Phase);
+            f.HostSending = false;
+            f.InBattle = true;
+            Assert.Equal("In the battle with your friend.", s.Describe(f).Title);
+        }
+
+        [Fact]
+        public void HostInABattle_WhileTheFriendLoadsIt_IsNotToldToWait()
+        {
+            var s = new CoopPanelState();
+            PanelFacts f = Hosting(guest: true, onMap: false, sending: true);
+            f.BattleOpen = f.BattleJoin = f.InBattle = true;
+            PanelView v = s.Describe(f);
+            Check(v, PanelPhase.HostSending, "Your friend is loading this battle.", PanelActions.Stop);
+            Assert.False((v.Title + v.Help).Contains("paused")); // nothing in a battle is
+            Assert.Equal("You can play on.", v.Help);
+            Assert.True(v.BannerSeconds > 0f); // not over the battle until they are in
+            f.Commands = true;
+            Assert.Equal("You can play on.", s.Describe(f).Help); // allowed to command, but nobody left who could act
+            f.BattleWaits = true;
+            Assert.Contains("Their soldiers wait", s.Describe(f).Help);
+        }
+
+        [Fact]
+        public void HostInABattleTheFriendGetsInto_IsNotSentToTheMap()
+        {
+            var s = new CoopPanelState();
+            s.NoteGuestJoined();
+            PanelFacts f = Hosting(guest: true, onMap: false);
+            f.BattleOpen = f.BattleJoin = true;
+            Check(s.Describe(f), PanelPhase.HostAway, "Your friend is about to join this battle.", PanelActions.Stop);
+            f.BattleAgain = true; // asked for the battle again while it is on their screen
+            Check(s.Describe(f), PanelPhase.HostAway, "Your friend gets a fresh copy of this battle.", PanelActions.Stop);
+            f.BattleJoin = f.BattleAgain = false; // the mission is over, or the friend may not watch
+            Check(s.Describe(f), PanelPhase.HostAway, "Your friend is waiting for you.", PanelActions.Stop);
+            f.BattleJoin = f.BattleAlone = true;
+            Assert.Equal("Your friend is not in this battle.", s.Describe(f).Title);
+        }
+
+        [Fact]
+        public void BattleThatFailedToLoad_IsNoReasonToRestartTheGames()
+        {
+            CoopPanelState s = Joined();
+            s.NoteSessionNotice(SessionNoticeKind.HostLeftStrategy);
+            PanelView v = s.Describe(Guest("in-session", GuestMap.Gone));
+            Check(v, PanelPhase.LoadFailed, "The campaign could not be loaded.", PanelActions.Stop | PanelActions.Reload);
+            Assert.Contains("the map comes back when your friend is on it", v.Help);
+            s.NoteSessionNotice(SessionNoticeKind.HostReturned);
+            Assert.Contains("restart the game", s.Describe(Guest("in-session", GuestMap.Gone)).Help);
+        }
+
+        [Fact]
         public void HostLeavesBeforeAnsweringAReload_ShowsBusy()
         {
             CoopPanelState s = Joined();
@@ -445,6 +536,7 @@ namespace X2Coop.Tests
             s.NoteMirrorLost();
             Check(s.Describe(Guest("in-session", GuestMap.Gone)), PanelPhase.MapGone, "You left the shared map.",
                 PanelActions.Stop | PanelActions.Reload);
+            Assert.Contains("brought back when one starts", s.Describe(Guest("in-session", GuestMap.Gone)).Help); // the host's next battle does that
             s.NoteResyncReqSent();
             Assert.Equal(PanelPhase.CatchingUp, s.Describe(Guest("in-session", GuestMap.Gone, asked: true)).Phase);
             s.NoteSaveOfferReceived();
@@ -581,11 +673,55 @@ namespace X2Coop.Tests
         public void EveryState_IsAShortPlainSentence()
         {
             string[] jargon = { "mirror", "sid", "rtt", "freeze", "resync", "peer", "hello", "null", "strategy", "stream", "idle", "session id" };
+            foreach (PanelView v in AllViews())
+            {
+                string all = " " + (v.Title + " " + v.Help).ToLowerInvariant().Replace('.', ' ').Replace(',', ' ') + " ";
+                foreach (string word in jargon) { Assert.False(all.Contains(" " + word + " "), v.Phase + " says " + word); }
+                Assert.True(v.Title.Length > 0 && v.Title.Length <= 60, v.Phase + " title length " + v.Title.Length);
+                Assert.True((v.Help ?? "").Length <= 170, v.Phase + " help length " + (v.Help ?? "").Length);
+            }
+        }
+
+        [Fact]
+        public void AButtonThatATextNames_IsThere()
+        {
+            foreach (PanelView v in AllViews())
+            {
+                string all = v.Title + " " + v.Help;
+                Named(v, all, "Host", PanelActions.Host);
+                Named(v, all, "Join", PanelActions.Join);
+                Named(v, all, "Reload map", PanelActions.Reload);
+                Named(v, all, "Try again", PanelActions.AskAgain);
+                foreach (string stop in new[] { "Leave", "Cancel", "Stop hosting" })
+                {
+                    Named(v, all, stop, PanelActions.Stop);
+                    if (all.Contains("Press " + stop)) { Assert.Equal(stop, v.StopLabel); }
+                }
+            }
+        }
+
+        private static void Named(PanelView v, string text, string button, PanelActions action)
+        {
+            if (text.Contains("Press " + button)) { Assert.True((v.Actions & action) != 0, v.Phase + " has no " + button); }
+        }
+
+        private static PanelView[] AllViews()
+        {
             CoopPanelState live = Joined(), first = Joined(live: false), busy = Joined(), left = Joined(), fresh = new CoopPanelState();
             busy.NoteSessionNotice(SessionNoticeKind.HostLeftStrategy);
             left.NoteMirrorLost();
-            var views = new[]
+            PanelFacts watch = Guest("in-session", GuestMap.Live), host = Hosting(true, false), refused = Guest("in-session", GuestMap.Gone), retry = Guest("idle");
+            watch.InBattle = host.InBattle = refused.SaveRefused = true;
+            PanelFacts command = watch, share = host;
+            command.Commands = share.Commands = true;
+            retry.Retry = "Connection to the host lost. Trying again in 5 s (2 of 60)";
+            PanelFacts loads = Hosting(true, false, true), joins = Hosting(true, false), alone = joins, afresh = joins;
+            loads.BattleOpen = loads.BattleWaits = joins.BattleJoin = afresh.BattleAgain = alone.BattleAlone = true;
+            return new[]
             {
+                fresh.Describe(loads), fresh.Describe(joins), fresh.Describe(afresh), fresh.Describe(alone), busy.Describe(Guest("in-session", GuestMap.Gone)),
+                busy.Describe(watch), busy.Describe(command), fresh.Describe(host), fresh.Describe(share),
+                live.Describe(refused), live.Describe(retry),
                 fresh.Describe(Idle()), fresh.Describe(Hosting()), fresh.Describe(Hosting(onMap: false)),
                 fresh.Describe(Hosting(true, true, true)), fresh.Describe(Hosting(true)), fresh.Describe(Hosting(true, false)),
                 fresh.Describe(Guest("joining")), fresh.Describe(Guest("idle")), first.Describe(Guest("in-session")),
@@ -596,13 +732,6 @@ namespace X2Coop.Tests
                 Refused(HelloRejectReason.SessionFull, ""), Refused(HelloRejectReason.PackMismatch, "packs differ: host-only=[x@1] guest-only=[]"),
                 Refused(HelloRejectReason.VersionMismatch, "protocol version 1 != 2"),
             };
-            foreach (PanelView v in views)
-            {
-                string all = " " + (v.Title + " " + v.Help).ToLowerInvariant().Replace('.', ' ').Replace(',', ' ') + " ";
-                foreach (string word in jargon) { Assert.False(all.Contains(" " + word + " "), v.Phase + " says " + word); }
-                Assert.True(v.Title.Length > 0 && v.Title.Length <= 60, v.Phase + " title length " + v.Title.Length);
-                Assert.True((v.Help ?? "").Length <= 170, v.Phase + " help length " + (v.Help ?? "").Length);
-            }
         }
 
         // ---- the typed address ----

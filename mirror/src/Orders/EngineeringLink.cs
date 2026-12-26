@@ -255,7 +255,8 @@ namespace X2Coop.Orders
             bool wrote = false;
             try
             {
-                if (!Ready()) { return EngineeringGate.Answer(o, EngineeringResult.NotReady); }
+                // The host may be deciding about this very queue or money.
+                if (!Ready() || Session.HostHands.Deciding(_world)) { return EngineeringGate.Answer(o, EngineeringResult.NotReady); }
                 Read();
                 Row row = _rows.Find(x => x.Key == o.Base);
                 if (row == null) { return EngineeringGate.Answer(o, EngineeringResult.Unknown); }

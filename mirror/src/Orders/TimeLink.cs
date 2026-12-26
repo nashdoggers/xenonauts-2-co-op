@@ -131,6 +131,8 @@ namespace X2Coop.Orders
             _textUntil = Time.realtimeSinceStartup + 4f;
         }
 
+        private static string AnswerText { get { return _text != null && Time.realtimeSinceStartup < _textUntil ? _text : null; } }
+
         // ---- host ----
         private const float SameMoment = 1f;
         private static TimeRule _rule = (TimeRule)Mathf.Clamp(DebugSettings.GetInt("guestTime", 1 + UI.Permissions.Start), 0, 2);
@@ -387,34 +389,51 @@ namespace X2Coop.Orders
         private static string PauseText()
         {
             bool host = IsHost;
-            PausedBy by = host ? _holds : _view != null && MirrorState.Active ? _view.Holds : PausedBy.None;
-            if (by == PausedBy.None) { return null; }
-            if (by == (PausedBy.Host | PausedBy.Guest)) { return "Paused by both players" + (host ? ". Pick a speed to go on." : string.Empty); }
-            if (host) { return (by == PausedBy.Host ? "Paused by you" : "Paused by the guest") + ". Pick a speed to go on."; }
-            return by == PausedBy.Guest ? "Paused by you. Space to go on." : "Paused by the host";
+            if (!host && (_view == null || !MirrorState.Active)) { return null; }
+            return TimeRules.PauseText(host, host ? _holds : _view.Holds, host ? _rule : _view.Rule);
+        }
+
+        /// <summary>The height the overlay takes now, so that other messages start below it.</summary>
+        internal static float OverlayHeight
+        {
+            get { return UI.PanelLayout.Room(UI.PanelLayout.TimeHeight(PauseText() != null, AnswerText != null)); }
         }
 
         /// <summary>CoopPanel overlay: who paused, and the last answer.</summary>
-        internal static void DrawOverlay(float scale, GUIStyle box)
+        internal static void DrawOverlay(float screen, GUIStyle box)
         {
-            string pause = PauseText();
-            string text = _text != null && Time.realtimeSinceStartup < _textUntil ? _text : null;
+            string pause = PauseText(), text = AnswerText;
             if (pause == null && text == null) { return; }
             box.normal.textColor = pause != null ? new Color(1f, 0.82f, 0.3f) : Color.white;
-            float w = 520f;
-            GUI.Box(new Rect((Screen.width / scale - w) * 0.5f, 126, w, pause != null && text != null ? 50 : 28),
-                pause != null && text != null ? pause + "\n" + text : pause ?? text, box);
+            var content = new GUIContent(pause != null && text != null ? pause + "\n" + text : pause ?? text);
+            Rect r = UI.CoopPanel.MessageRect(box.CalcSize(content).x + 20f, screen, UI.PanelLayout.Top);
+            r.height = UI.PanelLayout.TimeHeight(pause != null, text != null);
+#if X2COOP_PROBES
+            Probes.PanelFixProbe.TimeAt = r;
+            Probes.PanelFixProbe.TimeText = box.CalcSize(content);
+#endif
+            GUI.Box(r, content, box);
+        }
+
+        /// <summary>The host has a clock to stop, and somebody to stop it for. What the guest may do can be set before that.</summary>
+        private static bool HostMayPause { get { return (SessionHost.HasGuest || _holds != PausedBy.None) && HostClock() != null; } }
+
+        /// <summary>There is something to press in the F6 window.</summary>
+        internal static bool PanelVisible()
+        {
+            if (_pauseCount == null) { return false; }
+            return IsHost || (_view != null && MirrorState.Active);
         }
 
         /// <summary>F6 window rows. Returns the height they need.</summary>
         internal static float DrawPanel(GUIStyle hint)
         {
+            if (!PanelVisible()) { return 0f; }
             bool host = IsHost;
-            if (_pauseCount == null || (host ? (!SessionHost.HasGuest && _holds == PausedBy.None) || HostClock() == null : _view == null || !MirrorState.Active)) { return 0f; }
             bool paused = host ? _holds != PausedBy.None : CanLift(_view);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Time", GUILayout.Width(40));
-            if (GUILayout.Button(paused ? "Go on" : "Pause", GUILayout.Width(90)))
+            if ((!host || HostMayPause) && GUILayout.Button(paused ? "Go on" : "Pause", GUILayout.Width(90)))
             {
                 if (host) { HostPause(!paused); } else { Ask(paused ? TimeAction.Resume : TimeAction.Pause, 0); }
             }

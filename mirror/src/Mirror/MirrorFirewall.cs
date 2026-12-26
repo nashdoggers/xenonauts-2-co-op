@@ -1416,7 +1416,8 @@ namespace X2Coop.Mirror
                     && ExceptionHits - _hitsAtLastResync >= ExceptionResyncThreshold)
                 {
                     _hitsAtLastResync = ExceptionHits;
-                    if (Session.SessionClient.RequestResync(Net.ResyncReason.ManualRequest,
+                    // Not ManualRequest: the host takes that for the player's own button.
+                    if (Session.SessionClient.RequestResync(Net.ResyncReason.HostRequested,
                         "firewall: " + ExceptionHits + " guest exception(s) after dropped mutations"))
                     {
                         AutoResyncs++;

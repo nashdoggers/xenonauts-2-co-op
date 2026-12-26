@@ -115,21 +115,28 @@ namespace X2Coop.Battle
 
         /// <summary>
         /// The game makes it in the world itself. On the guest it is marked as not saved, which is what the
-        /// firewall goes by to tell the screen's own things from the battle's.
+        /// firewall goes by to tell the screen's own things from the battle's. __state: 0 not a guest, 1 the
+        /// target is there already, 2 it is about to be made.
         /// </summary>
-        private static void AimPrefix(out bool __state)
+        private static void AimPrefix(SelectionFrameFragment __instance, out int __state)
         {
-            __state = MirrorState.Mode != MirrorMode.Off;
-            if (__state) { GuestScreens.Scratch++; }
+            __state = MirrorState.Mode == MirrorMode.Off ? 0 : AimAt != null && AimAt.GetValue(__instance) == null ? 2 : 1;
+            if (__state != 0) { GuestScreens.Scratch++; }
         }
 
-        private static void AimFinalizer(SelectionFrameFragment __instance, bool __state)
+        private static void AimFinalizer(SelectionFrameFragment __instance, int __state)
         {
-            if (!__state) { return; }
+            if (__state == 0) { return; }
             try
             {
                 var aim = AimAt == null ? null : AimAt.GetValue(__instance) as Entity;
                 if (aim != null && aim.IsAlive() && !aim.HasExcludeFromSerialization()) { aim.AddExcludeFromSerialization(); }
+                // Its number was free in the save, and the host uses the same number for something else: without this
+                // the host's changes to that landed on the target. No World.CreateEntity here, so nobody else tells the map.
+                if (__state == 2 && aim != null && aim.IsAlive() && MirrorState.Active && ReferenceEquals(aim.World, SaveReceiver.MirrorWorld))
+                {
+                    Replication.StateApplier.Map?.MadeHere(aim.ID);
+                }
             }
             catch (Exception ex) { Log.Exception("battle-view aim", ex); }
             finally { GuestScreens.Scratch--; }

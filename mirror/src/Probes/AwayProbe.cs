@@ -65,8 +65,11 @@ namespace X2Coop.Probes
             if (_liftAt > 0f && now >= _liftAt)
             {
                 _liftAt = 0f;
-                AccessTools.Method(typeof(TimeLink), "PauseKey").Invoke(null, null);
-                Log.Info("away: pause lifted");
+                // The key is a switch: when the host refused the pause, a second press would make one.
+                var view = AccessTools.Field(typeof(TimeLink), "_view").GetValue(null) as TimeStateMsg;
+                bool held = view != null && view.Holds == PausedBy.Guest;
+                if (held) { AccessTools.Method(typeof(TimeLink), "PauseKey").Invoke(null, null); }
+                Log.Info("away: pause " + (held ? "lifted" : "was not there"));
             }
             string plan = DebugSettings.Get("awayPlan");
             if (string.IsNullOrEmpty(plan) || runner.Transport == null) { return; }

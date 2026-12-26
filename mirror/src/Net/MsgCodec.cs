@@ -251,6 +251,7 @@ namespace X2Coop.Net
                 { MsgType.BattleCues, () => new BattleCuesMsg() },
                 { MsgType.BattleBlasts, () => new BattleBlastsMsg() },
                 { MsgType.BattleTalk, () => new BattleTalkMsg() },
+                { MsgType.BattleGoals, () => new BattleGoalsMsg() },
                 { MsgType.BattleSquad, () => new BattleSquadMsg() },
                 { MsgType.BattleOrder, () => new BattleOrderMsg() },
                 { MsgType.BattleResult, () => new BattleResultMsg() },

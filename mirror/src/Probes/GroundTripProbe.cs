@@ -49,6 +49,11 @@ namespace X2Coop.Probes
         private static int _trip, _errors, _turn, _killed;
         private static bool _passed;
 
+        /// <summary>MapxProbe: the step now, and two ways to make it wait. Parked: no step runs. HoldAccept: the briefing stays open.</summary>
+        internal static string At { get { return _step; } }
+        internal static bool Parked, HoldAccept;
+        internal static bool Stopped { get { return _off; } }
+
         internal static void Poll(Runtime.Runner runner)
         {
             float now = Time.realtimeSinceStartup;
@@ -60,7 +65,7 @@ namespace X2Coop.Probes
                 try { Stats(); } catch (Exception ex) { Log.Warn("trip stats: " + ex.Message); }
             }
             int ms = DebugSettings.GetInt("groundTripMs", 0);
-            if (_off || ms <= 0 || runner.Transport == null
+            if (_off || Parked || ms <= 0 || runner.Transport == null
                 || runner.Transport.CurrentRole != NetTransport.Role.Host) { return; }
             try
             {
@@ -84,7 +89,7 @@ namespace X2Coop.Probes
             _since = Time.realtimeSinceStartup;
         }
 
-        private static World Now()
+        internal static World Now()
         {
             // XenonautsMain.CurrentWorld stays empty; the screen holds the world.
             var s = XenonautsMain.Instance.ScreenManager.GetCurrentScreen();
@@ -98,7 +103,7 @@ namespace X2Coop.Probes
             return ui == null ? "-" : ui.StateAccessor().ToString();
         }
 
-        private static string Phase(World w)
+        internal static string Phase(World w)
         {
             var l = w == null ? null : w.GetSystem<GroundCombatLogicSystem>();
             if (l == null) { return "-"; }
@@ -280,7 +285,7 @@ namespace X2Coop.Probes
             Log.Warn("trip: stopped at " + _step + ": " + why);
         }
 
-        private static Entity Me(World w)
+        internal static Entity Me(World w)
         {
             return w.GetPlayer(XenonautsConstants.Players.XENONAUT);
         }
@@ -324,7 +329,8 @@ namespace X2Coop.Probes
                 + " paused=" + w.GetSystem<TimeTransitionSystem>().IsPaused() + " windows waiting=" + Waiting(w));
         }
 
-        private static int Waiting(World w)
+        /// <summary>Windows the game has yet to open.</summary>
+        internal static int Waiting(World w)
         {
             var stack = Traverse.Create(w.GetSystem<StrategyUISystem>()).Field("_triggerQueueStack").GetValue() as IEnumerable;
             return stack == null ? -1 : stack.Cast<ICollection>().Sum(l => l.Count);
@@ -336,8 +342,8 @@ namespace X2Coop.Probes
             w.QueueEvent(TimeControlCommand.SetSpeedTo(DebugSettings.GetInt("groundTripSpeed", 1)));
         }
 
-        // Ends a waiting conversation or story text as its skip button does. True while one was open.
-        private static bool Talking(World w)
+        /// <summary>Ends a waiting conversation or story text as its skip button does. True while one was open.</summary>
+        internal static bool Talking(World w)
         {
             foreach (object el in w.GetSystem<Xenonauts.Common.UI.Systems.CharacterDialogueSystem>().GetElements())
             {
@@ -369,7 +375,7 @@ namespace X2Coop.Probes
         }
 
         // A new campaign has no base (and so no usable dropship) until one is built: use buildBaseMs.
-        private static void Fill(World w)
+        internal static void Fill(World w)
         {
             var teams = w.GetSystem<StrikeTeamSystem>();
             foreach (Entity ship in Ships(w))
@@ -521,7 +527,19 @@ namespace X2Coop.Probes
             return false;
         }
 
-        private static void Accept()
+        /// <summary>The loading screen waits for a click on its button.</summary>
+        internal static bool Briefing
+        {
+            get
+            {
+                Component e = Find("Xenonauts.Screens.LoadingScreen.LoadingScreenBehavior");
+                if (e == null || Traverse.Create(e).Field("_promise").GetValue() == null) { return false; }
+                object button = Traverse.Create(e).Field("acceptButton").GetValue();
+                return (bool)AccessTools.Property(button.GetType(), "interactable").GetValue(button, null);
+            }
+        }
+
+        internal static void Accept()
         {
             Component brief = Find("Xenonauts.GroundCombat.UI.Elements.GCMissionBriefingElement");
             if (brief != null && ((MonoBehaviour)brief).isActiveAndEnabled)
@@ -530,12 +548,9 @@ namespace X2Coop.Probes
                 AccessTools.Method(brief.GetType(), "DiscardAndDismiss").Invoke(brief, null);
                 return;
             }
-            Component e = Find("Xenonauts.Screens.LoadingScreen.LoadingScreenBehavior");
-            if (e == null || Traverse.Create(e).Field("_promise").GetValue() == null) { return; }
-            var button = Traverse.Create(e).Field("acceptButton").GetValue();
-            if (!(bool)AccessTools.Property(button.GetType(), "interactable").GetValue(button, null)) { return; }
+            if (HoldAccept || !Briefing) { return; }
             Log.Info("trip: accept the briefing");
-            Click(e, "acceptButton");
+            Click(Find("Xenonauts.Screens.LoadingScreen.LoadingScreenBehavior"), "acceptButton");
         }
 
         private static Component Find(string type)

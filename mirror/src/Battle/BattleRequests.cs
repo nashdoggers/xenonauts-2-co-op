@@ -172,6 +172,7 @@ namespace X2Coop.Battle
                 case BattleCode.NoRoom: return "It does not fit there.";
                 case BattleCode.HostInPack: return "The host has a pack open. Try again in a moment.";
                 case BattleCode.ItemGone: return "That item is not there any more.";
+                case BattleCode.HostDeciding: return "The host is answering a question. Try again in a moment.";
                 case BattleCode.TooFar: return "The soldier has to stand next to it.";
                 default: return "The game refused the order.";
             }

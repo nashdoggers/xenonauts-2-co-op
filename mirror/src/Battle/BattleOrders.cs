@@ -150,7 +150,9 @@ namespace X2Coop.Battle
                 // the host now: the guest's soldiers are theirs again and may still have something to do.
                 if (Vote.Host && !open && ReferenceEquals(w, _world))
                 {
-                    w.QueueEvent(new ShowToastCommand("Your friend is out of the battle. Their soldiers are yours. End the turn when you are done.", Constants.DEFAULT_TOAST_LIFETIME));
+                    w.QueueEvent(new ShowToastCommand(peer >= 0 // still here, so the host took the command away
+                        ? "Your friend no longer commands soldiers. They are all yours. End the turn when you are done."
+                        : "Your friend is out of the battle. Their soldiers are yours. End the turn when you are done.", Constants.DEFAULT_TOAST_LIFETIME));
                 }
                 if (peer >= 0) { SendClosed(peer, Session(runner)); }
                 Drop();
@@ -165,7 +167,8 @@ namespace X2Coop.Battle
             }
             Vote.Begin(Round(_world));
             StepJob(now);
-            if (Vote.Host && _job == null && Vote.MayEnd(GuestCanAct()) && PlayersTurn(_world)) { EndTurn(_world); }
+            // Not behind an open box: "Save and quit" would then quit without a save, as the enemy's turn has begun.
+            if (Vote.Host && _job == null && Vote.MayEnd(GuestCanAct()) && PlayersTurn(_world) && !X2Coop.Session.HostHands.Deciding(_world)) { EndTurn(_world); }
             if (now >= _nextScan)
             {
                 _nextScan = now + PublishEvery;
@@ -238,6 +241,12 @@ namespace X2Coop.Battle
             return ByKey.TryGetValue(key, out e) && e.IsAlive() ? e : null;
         }
 
+        /// <summary>A guest has been given soldiers in this battle: things move that the host did not click.</summary>
+        internal static bool Shared(World w) { return w != null && _split && ReferenceEquals(w, _squadWorld); }
+
+        /// <summary>An order of the guest is being carried out.</summary>
+        internal static bool Running { get { return _job != null; } }
+
         // ---- who commands whom ----
 
         /// <summary>The host gives a soldier to the guest, or takes it back.</summary>
@@ -250,10 +259,13 @@ namespace X2Coop.Battle
             _nextScan = 0f;
         }
 
-        /// <summary>The host's "next soldier" and End Turn button step over these: the guest moves them.</summary>
+        /// <summary>
+        /// The host's "next soldier" and End Turn button step over these: the guest moves them. A guest who cannot
+        /// see the battle moves nobody, and End turn must stop at soldiers who have done nothing.
+        /// </summary>
         internal static bool GuestCommands(Entity soldier)
         {
-            return HostEnabled && _world != null && ReferenceEquals(soldier.World, _world) && GuestUnits.Contains(soldier);
+            return HostEnabled && _world != null && ReferenceEquals(soldier.World, _world) && GuestUnits.Contains(soldier) && !BattleWatch.Blind;
         }
 
         // ---- the host's own clicks on the guest's soldiers ----
@@ -270,7 +282,7 @@ namespace X2Coop.Battle
         {
             try
             {
-                if (!clicked || _ordering || soldier == null || !GuestCommands(soldier) || BattleWatch.Blind) { return false; }
+                if (!clicked || _ordering || soldier == null || !GuestCommands(soldier)) { return false; }
                 bool runs = !alsoWhileWalking && _job != null && Equals(_job.Soldier, soldier);
                 if (!BattleRules.HostMayNot(clicked, true, _ordering, runs, PlayersTurn(_world))) { return false; }
                 float now = Time.realtimeSinceStartup;
@@ -324,8 +336,11 @@ namespace X2Coop.Battle
         /// <summary>The soldiers the guest commands and who still stand, for the marks on the screen.</summary>
         internal static List<Entity> OfGuest()
         {
-            return _world == null || !HostEnabled ? new List<Entity>() : Squad(_world).Where(e => GuestUnits.Contains(e)).ToList();
+            return _world == null || !HostEnabled || BattleWatch.Blind ? new List<Entity>() : Squad(_world).Where(e => GuestUnits.Contains(e)).ToList();
         }
+
+        /// <summary>The host's End turn waits for the guest, as in <see cref="BeforeEndTurn"/>. Before a battle is shared out it is a guess: the guest gets some.</summary>
+        internal static bool EndTurnWaits { get { return HostEnabled && (_world == null ? !_split || GuestUnits.Count > 0 : !Vote.Guest && GuestCanAct()); } }
 
         private static bool GuestCanAct() { return !BattleWatch.Blind && Squad(_world).Any(e => GuestUnits.Contains(e) && Able(e)); }
 
@@ -585,6 +600,8 @@ namespace X2Coop.Battle
             if (!Able(e)) { return BattleCode.NotAble; }
             // The host's pack screen shows the heap at this soldier's feet: walking off would leave it open over the old tile.
             if (Equals(_world.GetSystem<GCInventorySystem>().ActiveSoldier, e)) { return BattleCode.HostInPack; }
+            // What the host's box asks (leave the mission, save and quit) must still be so when the host answers.
+            if (X2Coop.Session.HostHands.Deciding(_world)) { return BattleCode.HostDeciding; }
             if (_job != null || Acting(e)) { return BattleCode.Busy; }
 
             var job = new Job { Sequence = o.Sequence, Peer = peer, Order = o, Soldier = e, Since = now };
@@ -1048,7 +1065,7 @@ namespace X2Coop.Battle
                 if (now >= _nextWaitToast)
                 {
                     _nextWaitToast = now + 2f;
-                    _world.QueueEvent(new ShowToastCommand("Waiting for the other player to end their turn.", Constants.DEFAULT_TOAST_LIFETIME));
+                    _world.QueueEvent(new ShowToastCommand(BattleWords.HostWaits, Constants.DEFAULT_TOAST_LIFETIME));
                 }
                 return false;
             }
@@ -1057,6 +1074,43 @@ namespace X2Coop.Battle
                 Log.Exception("battle end-turn", ex);
                 return true; // never trap the host in a turn
             }
+        }
+
+        /// <summary>
+        /// The host's own order goes to the game. After End turn it means the host plays on; without this the turn
+        /// ended under its hands as soon as the guest was ready. The guest's orders do the same for the guest.
+        /// </summary>
+        internal static void HostOrdered(EntityActCommand c)
+        {
+            try
+            {
+                if (!Vote.Host || _ordering || _world == null || c == null || !c.UserInitiated || c.Parameters == null) { return; }
+                // The game gives these two by itself as well: the next weapon after a throw, a scanner that looks round.
+                if (c.Parameters is SwitchItemActParameters || c.Parameters is TurnToActParameters) { return; }
+                Entity e = c.Parameters.Actor;
+                if (e == null || !ReferenceEquals(e.World, _world) || GuestCommands(e) || !PlayersTurn(_world) || !Able(e)) { return; }
+                if (!Vote.HostOrdered()) { return; }
+                _nextScan = 0f;
+                Log.Info("battle: the host plays on, its end of round " + Vote.Round + " is taken back");
+                _world.QueueEvent(new ShowToastCommand(BattleWords.HostPlaysOn, Constants.DEFAULT_TOAST_LIFETIME));
+            }
+            catch (Exception ex) { Log.Exception("battle host-ordered", ex); }
+        }
+
+        /// <summary>
+        /// The guest no longer sees this battle, so all soldiers are the host's. An End turn that waited for the guest
+        /// is taken back: the guest's soldiers may still have something to do.
+        /// </summary>
+        internal static void GuestBlind(World w, bool left)
+        {
+            try
+            {
+                if (_world != null) { Vote.SetHost(false); _nextScan = 0f; }
+                if (MissionOver(w)) { return; }
+                // Not on _world: orders are not open yet while the soldiers are being placed.
+                w.QueueEvent(new ShowToastCommand(BattleWords.Alone(left, HostEnabled), Constants.DEFAULT_TOAST_LIFETIME));
+            }
+            catch (Exception ex) { Log.Exception("battle guest-blind", ex); }
         }
 
         /// <summary>The host changes its mind, or ends the turn without waiting.</summary>

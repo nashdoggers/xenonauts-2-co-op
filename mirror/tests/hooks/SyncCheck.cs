@@ -232,5 +232,9 @@ internal static partial class PackCheck
         host.Soldier.RemoveInventoryMovementTracking();
         carry();
         same("the host closes it");
+        _mod = mod;
+        Timelines(host.World, guest.World, carry);
+        Fights(host.World, guest.World, carry);
+        Copies(host.World, guest.World, host.Soldier, host.Kit, carry);
     }
 }

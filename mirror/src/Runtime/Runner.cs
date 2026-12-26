@@ -751,6 +751,13 @@ namespace X2Coop.Runtime
             Probes.PhotoProbe.Poll();
             Probes.UfoProbe.Tick(Transport);
             Probes.ReviewProbe.Tick(this);
+            Probes.TimelineProbe.Tick(this);
+            Probes.MapxProbe.Tick(this);
+            Probes.HandsProbe.Tick(this);
+            Probes.PanelFixProbe.Tick(this);
+            Probes.FixmapProbe.Tick(this);
+            AirWatch.AirRealProbe.Tick(this);
+            Probes.ArmoryProbe.Tick(this);
 #endif
             NetTransport t = Transport;
             if (t == null || Social.SocialInput.Blocking)
@@ -848,6 +855,7 @@ namespace X2Coop.Runtime
         /// </summary>
         private void TryPendingJoin()
         {
+            if (Probes.MapxProbe.HoldsJoin) { return; } // it presses Join itself, later
             var main = Xenonauts.XenonautsMain.Instance;
             var sm = main != null ? main.ScreenManager : null;
             bool settled = sm != null && !sm.IsTransitioning

@@ -26,6 +26,7 @@ namespace X2Coop.UI
         private static readonly List<Section> Sections = new List<Section>();
         private static Vector2 _bodyScroll;
         private static float _bodyHeight;
+        private static float _listHeight; // of the last layout pass, 0 while there is no section
 
         public static void AddSection(string title, Func<bool> visible, Action draw)
         {
@@ -45,8 +46,8 @@ namespace X2Coop.UI
             if (!_visible) { Toggle(); }
         }
 
-        /// <summary>Draws the visible sections, each folded behind its title, at most maxHeight tall.</summary>
-        private static void DrawSections(float maxHeight)
+        /// <summary>Draws the visible sections, each folded behind its title. They scroll when the window would leave the screen.</summary>
+        private static void DrawSections()
         {
             // What is shown may only change on a layout pass, or IMGUI loses track of its groups.
             bool layout = Event.current.type == EventType.Layout;
@@ -62,9 +63,15 @@ namespace X2Coop.UI
                 }
                 any |= s.Shown;
             }
+            if (layout)
+            {
+                // The rest is what was measured with the list of then: text, buttons, Details and the frame.
+                float rest = _contentHeight - _listHeight + 34f;
+                _listHeight = any ? PanelLayout.Sections(_bodyHeight, _screenHeight, _winRect.y, rest) : 0f;
+            }
             if (!any) { return; }
 
-            _bodyScroll = GUILayout.BeginScrollView(_bodyScroll, GUILayout.Height(Mathf.Clamp(_bodyHeight + 8f, 30f, maxHeight)));
+            _bodyScroll = GUILayout.BeginScrollView(_bodyScroll, GUILayout.Height(_listHeight));
             GUILayout.BeginVertical();
             for (int i = 0; i < Sections.Count; i++)
             {

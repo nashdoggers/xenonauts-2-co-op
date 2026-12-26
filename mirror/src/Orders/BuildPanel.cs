@@ -20,9 +20,10 @@ namespace X2Coop.Orders
             UI.CoopPanel.AddSection("Base orders", PanelVisible, DrawPanel);
         }
 
+        /// <summary>Also before the friend is there: the host may want to set this first.</summary>
         private static bool IsHost
         {
-            get { return Session.SessionHost.GuestPeerId >= 0; }
+            get { return _uiRunner != null && _uiRunner.Transport != null && _uiRunner.Transport.CurrentRole == NetTransport.Role.Host; }
         }
 
         private static bool PanelVisible() { return IsHost || (GuestView != null && Mirror.MirrorState.Mode == Mirror.MirrorMode.Active); }

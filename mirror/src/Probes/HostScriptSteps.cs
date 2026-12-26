@@ -196,7 +196,7 @@ namespace X2Coop.Probes
         /// <summary>Only aircraft have a home base link. Staff are listed by the base that houses them.</summary>
         private static Entity BaseOf(Entity person) { return person.AssignedPersonnelOwner().Value; }
 
-        private static IEnumerable<Entity> Soldiers(World w) { return People(w, DivisionTypeComponent.Type.Soldier); }
+        internal static IEnumerable<Entity> Soldiers(World w) { return People(w, DivisionTypeComponent.Type.Soldier); }
 
         private static IEnumerable<Entity> Craft(World w)
         {
@@ -529,7 +529,7 @@ namespace X2Coop.Probes
 
         // ---- soldiers and squads -----------------------------------------------
 
-        private static InventoryParameters Params(Entity b)
+        internal static InventoryParameters Params(Entity b)
         {
             Optional<Slot> back = new Slot(b, Stores);
             return ((InventoryParameters)StrategyInventoryParameters.Default.Clone())

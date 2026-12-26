@@ -45,6 +45,7 @@ namespace X2Coop.Battle
 
         internal static IEnumerable<bool> RunGuest()
         {
+            if (Fixes) { foreach (bool b in RunGuestFixes()) { yield return b; } yield break; }
             float from = Time.realtimeSinceStartup;
             while (!(BattleClicks.Commanding && S != null && S.PlayersTurn && Ui() == "PlayerControl"))
             {

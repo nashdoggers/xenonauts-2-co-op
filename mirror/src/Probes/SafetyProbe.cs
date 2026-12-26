@@ -511,16 +511,22 @@ namespace X2Coop.Probes
         private static void SaveAll(World w)
         {
             Key(KeyCode.F5);
-            var named = XenonautsConstants.SaveGameGroups.USER
-                .Suffix(new SaveGameGroup.StringInformationSegment(SaveGameGroup.InformationSegment.InformationType.Identity
-                    | SaveGameGroup.InformationSegment.InformationType.Display, "named"))
-                .Suffix(new SaveGameGroup.GameScreensInformationSegment(
-                    SaveGameGroup.InformationSegment.InformationType.None, GameScreens.Strategy));
-            w.HandleEvent(new SaveGameRequest("named", named, DateTime.Now));
+            w.HandleEvent(Named("named"));
             w.GetSystem<SaveGameSystem>().RequestAutoSave(StrategyConstants.SaveGameGroups.AUTO_USER, false, false);
         }
 
-        private static void Key(KeyCode key)
+        /// <summary>A save of the map under a name, as the save menu asks for it. The game itself never deletes these.</summary>
+        internal static SaveGameRequest Named(string name)
+        {
+            var group = XenonautsConstants.SaveGameGroups.USER
+                .Suffix(new SaveGameGroup.StringInformationSegment(SaveGameGroup.InformationSegment.InformationType.Identity
+                    | SaveGameGroup.InformationSegment.InformationType.Display, name))
+                .Suffix(new SaveGameGroup.GameScreensInformationSegment(
+                    SaveGameGroup.InformationSegment.InformationType.None, GameScreens.Strategy));
+            return new SaveGameRequest(name, group, DateTime.Now);
+        }
+
+        internal static void Key(KeyCode key)
         {
             World w = ScreenGuard.StrategyWorld;
             w.GetSystem<StrategySaveGameSystem>().HandleSaveGameKeyboardShortcut(
@@ -531,7 +537,7 @@ namespace X2Coop.Probes
         private static float _homeAt;
 
         /// <summary>A fresh profile opens on the welcome page; go to the page with the Continue button.</summary>
-        private static bool Home(Common.Screens.ScreenManager<GameScreens> sm)
+        internal static bool Home(Common.Screens.ScreenManager<GameScreens> sm)
         {
             if (UnityEngine.Object.FindObjectOfType<Xenonauts.MainMenu.UI.MainMenuElement>() != null) { return true; }
             if (Time.realtimeSinceStartup < _homeAt) { return false; }
@@ -542,7 +548,7 @@ namespace X2Coop.Probes
             return false;
         }
 
-        private static string Continue()
+        internal static string Continue()
         {
             var el = UnityEngine.Object.FindObjectOfType<Xenonauts.MainMenu.UI.MainMenuElement>();
             if (el == null) { return "<no menu>"; }
@@ -550,7 +556,7 @@ namespace X2Coop.Probes
             return o.IsSet ? Short(o.Value.path) : "<nothing>";
         }
 
-        private static DateTime Geo()
+        internal static DateTime Geo()
         {
             try { return ScreenGuard.StrategyWorld.FindTagged<GeoscapeClockTag>().GeoscapeDateTime().value; }
             catch { return default(DateTime); }
@@ -558,7 +564,7 @@ namespace X2Coop.Probes
 
         private static string PathOf(params string[] parts) { return Path.Combine(Constants.Folders.Save(), Path.Combine(parts)); }
 
-        private static List<string> Files()
+        internal static List<string> Files()
         {
             string root = Constants.Folders.Save();
             return Directory.Exists(root) ? Directory.GetFiles(root, "*", SearchOption.AllDirectories).OrderBy(f => f).ToList() : new List<string>();
@@ -571,7 +577,7 @@ namespace X2Coop.Probes
         }
 
         /// <summary>Every file below Saves with its size and content hash.</summary>
-        private static string Tree()
+        internal static string Tree()
         {
             using (var md5 = System.Security.Cryptography.MD5.Create())
             {
@@ -581,7 +587,7 @@ namespace X2Coop.Probes
         }
 
         /// <summary>Files of ours outside Saves.</summary>
-        private static string Scratch()
+        internal static string Scratch()
         {
             string root = Path.Combine(Constants.Folders.Local(), "x2coop");
             return "scratch=[" + (Directory.Exists(root) ? string.Join("; ", Directory.GetFiles(root, "*", SearchOption.AllDirectories)

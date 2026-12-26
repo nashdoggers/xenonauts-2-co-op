@@ -41,7 +41,7 @@ namespace X2Coop.UI
         /// <summary>The host's part of the F6 window, above the sections.</summary>
         internal static void Draw(GUIStyle hint)
         {
-            if (All) { GUILayout.Label("Your friend may do everything. Untick a box below to keep that to yourself.", hint); }
+            if (All) { GUILayout.Label("Your friend may do everything. To keep something to yourself, open its part below.", hint); }
             else if (GUILayout.Button("Allow everything")) { AllowAll(); }
         }
     }

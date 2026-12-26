@@ -302,6 +302,9 @@ namespace X2Coop.Replication
             }
             catch (Exception ex) { SerFailOnce(type, ex); return false; }
             ApplySkipMembers(type, data);
+            // The game switches an aircraft's radar on and off inside a value that the aircraft may share with its
+            // template, so the mark says nothing. Only the host's radar looks for anything; what it finds is compared.
+            if (type == typeof(Xenonauts.Strategy.Components.Radar.DetectionStrategyComponent)) { Forget(data, "IsActive"); }
             // The group manager is the engine's own index: RelationshipManager fills it in place
             // from the group components of each entity, on both PCs, and every lookup of a
             // missing group creates an empty one. Those components are compared one by one, so
@@ -457,6 +460,16 @@ namespace X2Coop.Replication
             {
                 RemovePath(data, paths[p]);
             }
+        }
+
+        /// <summary>Take this member out, however deep it stands.</summary>
+        private static void Forget(fsData data, string name)
+        {
+            if (data == null) { return; }
+            if (data.IsList) { foreach (fsData d in data.AsList) { Forget(d, name); } }
+            if (!data.IsDictionary) { return; }
+            data.AsDictionary.Remove(name);
+            foreach (fsData d in data.AsDictionary.Values) { Forget(d, name); }
         }
 
         private static void RemovePath(fsData data, string[] path)
@@ -1243,6 +1256,20 @@ namespace X2Coop.Replication
                 int speed = DebugSettings.GetInt("hashResumeSpeed", -1);
                 if (speed < 0 || speed > 3 || w == null || w.Disposed) { return; }
                 bool resumed = _hashPauseIssued;
+                // Every window counts as "inside" the map, so ask for the window itself: a mission or
+                // air fight window needs its mission alive until it is closed.
+                var ui = w.GetSystem<Xenonauts.Strategy.Systems.StrategyUISystem>();
+                string top = ui == null || ui.StateMachine == null ? "Mission" : ui.StateMachine.State.ToString();
+                if (resumed && (top.Contains("Mission") || top.Contains("Intercept")
+                    || !Session.MapClock.Shows(w, Xenonauts.Strategy.Systems.StrategyUIStates.GeoscapeMain)))
+                {
+                    // A window or an air battle holds the clock itself. Forcing it on there makes the
+                    // game clean up the mission behind the window and close itself.
+                    _hashPauseIssued = false;
+                    w.HandleEvent(TimeControlCommand.Resume(forceResume: false));
+                    Log.Info("hash: gave back only its own pause, the map is not in front");
+                    return;
+                }
                 if (resumed)
                 {
                     // Repay the pause this hash issued. forceResume:true on

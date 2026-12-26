@@ -435,7 +435,8 @@ namespace X2Coop.Orders
             string text = string.Empty;
             BuildCode code;
             if (msg.Sequence != _sequence + 1) { Answer(peer, msg, BuildCode.BadSequence, null); return; }
-            if (!Ready()) { Answer(peer, msg, BuildCode.NotReady, null); return; }
+            // Not in Ready(): lists still go out while the host reads a box. A building warning does not look at the cells again.
+            if (!Ready() || Session.HostHands.Deciding(_world)) { Answer(peer, msg, BuildCode.NotReady, null); return; }
             try
             {
                 Publish(peer, Time.realtimeSinceStartup); // compare against the base as it is now

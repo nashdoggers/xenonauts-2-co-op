@@ -18,7 +18,8 @@ namespace X2Coop.Battle
 
         internal static void Attach()
         {
-            UI.CoopPanel.AddSection("Battle", () => Hosting || BattleRequests.Squad != null, Draw);
+            // The guest may have left the battle for its main menu while the host's list still comes in.
+            UI.CoopPanel.AddSection("Battle", () => Hosting || (BattleRequests.Squad != null && BattleMirror.Watching), Draw);
         }
 
         private static bool Hosting
@@ -61,12 +62,14 @@ namespace X2Coop.Battle
         private static void DrawHost(BattleSquadMsg v)
         {
             if (v == null) { return; }
-            GUILayout.Label("Press a name to change who commands that soldier. You cannot move the guest's; they carry a FRIEND tag.");
+            bool alone = BattleWatch.Blind;
+            GUILayout.Label(alone ? "The guest does not see this battle, so you command everybody. Press a name to change who the guest gets once they are back."
+                : "Press a name to change who commands that soldier. You cannot move the guest's; they carry a FRIEND tag.");
             foreach (BattleSoldier s in v.Soldiers)
             {
                 if (GUILayout.Button(s.Name + ": " + (s.Yours ? "guest" : "you"))) { BattleOrders.SetOwner(s.Key, !s.Yours); }
             }
-            GUILayout.Label(v.HostReady ? "Waiting for the guest to end the turn."
+            GUILayout.Label(alone ? "The turn ends when you end it." : v.HostReady ? "Waiting for the guest to end the turn."
                 : v.GuestReady ? "The guest is ready to end the turn." : "The turn ends when both players are ready.");
             if (!v.HostReady) { return; }
             GUILayout.BeginHorizontal();

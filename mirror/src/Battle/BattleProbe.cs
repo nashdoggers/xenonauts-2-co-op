@@ -23,8 +23,10 @@ namespace X2Coop.Battle
     ///   -x2coop.battleProbeStart=0   use the battle that is already running
     ///   -x2coop.battleProbeNet=1     on both PCs: a real guest gives the orders over the connection
     ///   -x2coop.battleProbeQuit=0    keep the game open afterwards
-    ///   -x2coop.battleClicks=1       on both PCs, with battleProbeNet: the guest plays through the battle screen (BattleClickScript); 2 = the scenes in BattleClickScenes
+    ///   -x2coop.battleClicks=1       on both PCs, with battleProbeNet: the guest plays through the battle screen (BattleClickScript); 2 = the scenes in BattleClickScenes, 3 = grenades, 4 and 5 = BattleFixScenes, 6 and 7 = BattleAloneScenes, 21 = BattleBoxScene, 22 = BattleLoadScene
+    ///   -x2coop.battleProbeAlone=1   on the host: start the battle before a guest is there, for one who joins during it
     ///   -x2coop.battleTalk=4         on both PCs, with battleProbeNet: conversations instead of orders, each line this many seconds (BattleTalkProbe)
+    ///   -x2coop.battleGoals=1        on both PCs, with battleProbeNet: mission goals and notices instead of orders; 2 = the guest joins during the battle (BattleGoalsScene)
     /// </summary>
     internal static class BattleProbe
     {
@@ -52,11 +54,13 @@ namespace X2Coop.Battle
 
         private static bool Net { get { return DebugSettings.GetInt("battleProbeNet", 0) != 0; } }
 
+        private static bool Alone { get { return DebugSettings.GetInt("battleProbeAlone", 0) != 0; } }
+
         private static bool Clicks { get { return DebugSettings.GetInt("battleClicks", 0) != 0; } }
 
         private static void GuestStep()
         {
-            if (_script == null) { _script = (BattleTalkProbe.On ? BattleTalkProbe.RunGuest() : Clicks ? BattleClickScript.RunGuest() : BattleScript.RunGuest()).GetEnumerator(); }
+            if (_script == null) { _script = (BattleClickScript.GoalScene ? BattleClickScript.RunGuestGoals() : BattleTalkProbe.On ? BattleTalkProbe.RunGuest() : Clicks ? BattleClickScript.RunGuest() : BattleScript.RunGuest()).GetEnumerator(); }
             if (!_script.MoveNext()) { _off = true; Log.Info("bprobe: guest finished ok=" + _passed + " wrong=" + _failed); }
         }
 
@@ -73,17 +77,17 @@ namespace X2Coop.Battle
             if (sm == null) { return; }
             World w = BattleOrders.BattleWorld();
             string s = sm.CurrentScreen + (sm.IsTransitioning ? " moving" : "")
-                + (w == null ? "" : " " + w.GetSystem<GroundCombatLogicSystem>().GetPhase() + "/" + w.GetSystem<GroundCombatLogicSystem>().GetStep());
+                + (w == null ? "" : " " + Probes.GroundTripProbe.Phase(w)); // safe while a loaded battle is still being built
             if (s != _seen) { _seen = s; Log.Info("bprobe: " + s); }
             switch (_step)
             {
                 case "wait":
                     if (DebugSettings.GetInt("battleProbeStart", 1) == 0) { if (w != null) { Go("deploy"); } return; }
                     if (sm.CurrentScreen != GameScreens.Strategy || sm.IsTransitioning || !X2Coop.Session.ScreenGuard.IsOnStrategy || now < 5f) { return; }
-                    if (Net && (X2Coop.Session.SessionHost.GuestPeerId < 0 || Mirror.MirrorState.HostJoinFreeze || Replication.DeltaSender.PosSent == 0)) { _since = now; return; }
+                    if (Net && !Alone && (X2Coop.Session.SessionHost.GuestPeerId < 0 || Mirror.MirrorState.HostJoinFreeze || Replication.DeltaSender.PosSent == 0)) { _since = now; return; }
                     // The map is still loading its own content when it first appears; run r2 started then and the battle failed to load.
                     if (_since == 0f) { _since = now; }
-                    if (now - _since < (Net ? 5f : 25f)) { return; }
+                    if (now - _since < (Net && !Alone ? 5f : 25f)) { return; }
                     StartBattle(name);
                     Go("loading");
                     return;
@@ -105,7 +109,7 @@ namespace X2Coop.Battle
                     if (BattleOrders.PlayersTurn(w))
                     {
                         Fake = !Net;
-                        _script = (BattleTalkProbe.On ? BattleTalkProbe.RunHost() : Net && Clicks ? (BattleClickScript.Scenes ? BattleClickScript.RunHostScenes() : BattleClickScript.RunHost()) : Net ? BattleScript.RunHost() : BattleScript.Run()).GetEnumerator();
+                        _script = (BattleClickScript.GoalScene ? BattleClickScript.RunHostGoals() : BattleTalkProbe.On ? BattleTalkProbe.RunHost() : Net && Clicks ? (BattleClickScript.Scenes ? BattleClickScript.RunHostScenes() : BattleClickScript.RunHost()) : Net ? BattleScript.RunHost() : BattleScript.Run()).GetEnumerator();
                         Go("script");
                     }
                     else if (now - _since > 300f) { throw new Exception("no player turn"); }
@@ -164,7 +168,7 @@ namespace X2Coop.Battle
         }
 
         /// <summary>The loading screen waits for a click when there is a briefing.</summary>
-        private static void Accept()
+        internal static void Accept()
         {
             foreach (var l in UnityEngine.Object.FindObjectsOfType<Xenonauts.Screens.LoadingScreen.LoadingScreenBehavior>())
             {
@@ -208,9 +212,12 @@ namespace X2Coop.Battle
             return _raw == null ? BattleCode.None : _raw.Code;
         }
 
+        /// <summary>For a script that words its own lines.</summary>
+        internal static void Count(bool ok) { if (ok) { _passed++; } else { _failed++; } }
+
         internal static void Check(string what, bool ok, string saw)
         {
-            if (ok) { _passed++; } else { _failed++; }
+            Count(ok);
             Log.Info("bprobe: " + (ok ? "ok    " : "WRONG ") + what + " (" + saw + ")");
         }
     }

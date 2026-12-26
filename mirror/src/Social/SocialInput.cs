@@ -31,6 +31,7 @@ namespace X2Coop.Social
         private static MethodInfo _gameTyping;
         private static int _clickFrame = -1;
         private static bool _ourClick, _openedWithLetter;
+        private static int _enterTaken = -10; // the last frame in which Enter belonged to the game
 
         /// <summary>True while the game must not see keys or this click.</summary>
         internal static bool Blocking { get { return Guard.Blocking || OurClick; } }
@@ -141,8 +142,13 @@ namespace X2Coop.Social
             Guard.Tick(enter || Input.GetKey(KeyCode.Escape) || Input.GetKey(BattleChatKey));
             if (Guard.Blocking || SocialLink.Peer < 0) { return; }
             bool map = ScreenGuard.IsOnStrategy;
+            // The same press may have closed the box or ended the typing already, before this runs.
+            if (map && (GameWantsEnter() || GameTyping())) { _enterTaken = Time.frameCount; }
             bool open = map ? Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) : Input.GetKeyDown(BattleChatKey);
-            if (open && !GameTyping() && !(map && GameWantsEnter()))
+#if X2COOP_PROBES
+            open |= map && Probes.PanelFixProbe.EnterFrame == Time.frameCount;
+#endif
+            if (open && !GameTyping() && !(map && Time.frameCount - _enterTaken <= 1))
             {
                 _openedWithLetter = !map;
                 SocialView.StartTyping();

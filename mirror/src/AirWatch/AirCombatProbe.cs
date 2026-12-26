@@ -5,6 +5,7 @@ using System.Linq;
 using Artitas;
 using Artitas.Core.Utils;
 using Artitas.Utils;
+using Common;
 using Common.Ink;
 using HarmonyLib;
 using UnityEngine;
@@ -19,6 +20,7 @@ using Xenonauts.Strategy.Systems;
 using Common.FSM.Events;
 using Common.Mechanics.Factions;
 using Players = Xenonauts.XenonautsConstants.Players;
+using Predicate = Strategy.Data.Predicates.Predicate;
 
 namespace X2Coop.AirWatch
 {
@@ -30,6 +32,8 @@ namespace X2Coop.AirWatch
     ///                                                            the game ends it or 60 s pass
     /// -x2coop.airCombatMs=start delay, -x2coop.airCombatFightMs=length of the fight.
     /// -x2coop.airCombatHome=1 uses the campaign's own interceptors, launched from their base.
+    /// These fights are staged: the script puts the aircraft on the map and creates the fight itself. AirRealProbe
+    /// plays the game's own way from the launch to the landing.
     /// -x2coop.airCombatFlip=1 unticks the host's box "Let the guest watch air combat" three seconds
     /// into each fight and ticks it again three seconds later.
     /// Both sides log their state every two seconds. The guest closes popups that hide the picture.
@@ -42,7 +46,7 @@ namespace X2Coop.AirWatch
         private static int _next;
         private static float _at, _report, _giveUp, _flipAt;
         private static string _kind;
-        private static bool _hit, _shown;
+        private static bool _hit, _shown, _opened;
         private static int _tries, _flips;
         private static List<Entity> _combatants;
 
@@ -121,15 +125,24 @@ namespace X2Coop.AirWatch
             w.HandleEvent(new StartAirCombatCommand { Parameters = new ACParameters { Activity = act, Simulate = _kind == "auto" } });
         }
 
-        private static object Driver(World w)
+        internal static object Driver(World w)
         {
             return AccessTools.Field(typeof(AirCombatDriverSystem), "_acDriver").GetValue(w.GetSystem<AirCombatDriverSystem>());
         }
 
-        private static World CombatWorld(World w)
+        internal static World CombatWorld(World w)
         {
             object d = Driver(w);
             return d is AirCombatController ? (World)AccessTools.Field(typeof(AirCombatController), "_acWorld").GetValue(d) : null;
+        }
+
+        /// <summary>Shoots down everything one side has in the fight.</summary>
+        internal static void Destroy(World ac, Entity side)
+        {
+            foreach (Entity a in ac.FindGroup<AircraftGroup>().ToList())
+            {
+                if (a.Owner().Value == side) { ACDamageSystem.SelfDestruct(a, AirCombatDamageHistoryComponent.Tag.SelfDestruct); }
+            }
         }
 
         private static bool CanvasOn(StrategyUISystem ui)
@@ -181,12 +194,17 @@ namespace X2Coop.AirWatch
                 return;
             }
             if (_stage == Stage.Fighting) { Flip(now); }
+            if (_stage == Stage.Starting && Driver(w) != null) { _opened = true; } // every frame: the auto-resolve takes less than a second
             if (_stage == Stage.Done || now < _at) { return; }
             World ac = CombatWorld(w);
             if (_stage == Stage.Launching)
             {
+                // The five say "nothing special happens after this fight", and the game calls them without a null check. They are
+                // stored in the mission, and the guest turns down a stored call to anything but the game's own code: pass its own.
+                _opened = false;
                 Inside(w, () => AirCombatMission.Create(w, Optional.None, _combatants, AirCombatConstants.MAP_DEFAULT, Optional.None, 0,
-                    Optional.None, _kind == "auto", false, null, null, null, null, null));
+                    Optional.None, _kind == "auto", false, Predicate.False<Entity>, Predicate.False<Entity>, Predicate.False<Entity>,
+                    Predicate.False<Entity>, Predicate.False<Entity>));
                 _giveUp = now + 25f;
                 _tries = 0;
                 _shown = false;
@@ -195,6 +213,8 @@ namespace X2Coop.AirWatch
             }
             else if (_stage == Stage.Starting)
             {
+                // Over already. Looking for a fight to start would find none ("no matching element") and end the script.
+                if (_opened && Driver(w) == null) { Go(Stage.Ending, now, 0f); return; }
                 if (Driver(w) == null && now > _giveUp - 22f && _tries < 2)
                 {
                     if (_tries++ == 0) { Drain(w, StrategyUIStates.AirCombat); } else { StartDirectly(w); }
@@ -216,11 +236,7 @@ namespace X2Coop.AirWatch
                 if (_kind == "fly") { if (now < _at + 60f) { return; } }
                 if (_hit) { return; }
                 _hit = true;
-                Entity side = ac.GetPlayer(_kind == "lose" ? Players.XENONAUT : Players.ALIEN);
-                foreach (Entity a in ac.FindGroup<AircraftGroup>().ToList())
-                {
-                    if (a.Owner().Value == side) { ACDamageSystem.SelfDestruct(a, AirCombatDamageHistoryComponent.Tag.SelfDestruct); }
-                }
+                Destroy(ac, ac.GetPlayer(_kind == "lose" ? Players.XENONAUT : Players.ALIEN));
                 Log.Info("air-probe: destroyed side " + (_kind == "lose" ? "interceptors" : "ufos"));
             }
             else if (_stage == Stage.Ending)
@@ -257,15 +273,28 @@ namespace X2Coop.AirWatch
             _combatants = squadrons.SelectMany(q => q.SquadronMembers()).ToList();
             Log.Info("air-probe: spawned " + string.Join(" ", _combatants.Select(a =>
                 a.ID + "=" + (a.HasName() ? a.Name().value : "?") + (a.Owner().Value == them ? "(ufo)" : "(xen)")).ToArray()));
+            // Every aircraft of a campaign belongs to a base, and the game asks for that base when one is shot down. Without it
+            // the game throws in the middle of a change and closes, and no later fight can be spawned: the world stays half changed.
+            Entity home = Probes.UfoProbe.Bases(w).FirstOrDefault();
+            if (home != null) { foreach (Entity a in _combatants.Where(a => a.Owner().Value == us && !a.HasHomeBase())) { a.LinkToHomeBase(home); } }
+            else { Log.Warn("air-probe: no base (-x2coop.buildBaseMs), a lost interceptor will close the game"); }
             if (DebugSettings.GetInt("airCombatHome", 0) == 0) { return; }
-            List<Entity> home = w.GetSystem<XenonautAircraftSystem>().GetXenonautAircraft()
-                .Where(a => a.HasHomeBase() && !_combatants.Contains(a) && !a.HasSquadron() && a.HasAirCombatFuel()).Take(2).ToList();
-            Entity ufo = _combatants.First(a => a.Owner().Value == them);
-            Common.DataStructures.Result ok = w.GetSystem<XenonautSquadronSystem>().CanCreateSquadronAndLaunch(home, ufo);
-            Log.Info("air-probe: home interceptors " + home.Count + " launch " + (ok.Failed ? "refused" : "ok"));
-            if (home.Count == 0 || ok.Failed) { return; }
-            w.GetSystem<XenonautSquadronSystem>().CreateSquadronAndLaunch(home, ufo);
-            _combatants = _combatants.Where(a => a.Owner().Value == them).Concat(home).ToList();
+            // On the map an aircraft has Fuel. AirCombatFuel is what its copy in the battle has, so asking for that found none.
+            List<Entity> own = Interceptors(w).Where(a => !_combatants.Contains(a)).Take(2).ToList();
+            Entity ufo = _combatants.First(a => a.Owner().Value == them).Squadron().Value; // the target is the squadron, not the aircraft
+            Common.DataStructures.Result ok = w.GetSystem<XenonautSquadronSystem>().CanCreateSquadronAndLaunch(own, ufo);
+            Log.Info("air-probe: home interceptors " + own.Count + " launch " + (ok.Failed ? "refused " + ok.FormattedMessages : "ok"));
+            if (own.Count == 0 || ok.Failed) { return; }
+            w.GetSystem<XenonautSquadronSystem>().CreateSquadronAndLaunch(own, ufo);
+            _combatants = _combatants.Where(a => a.Owner().Value == them).Concat(own).ToList();
+        }
+
+        /// <summary>The bases' own aircraft that can go after a UFO now, as the game's launch window lists them.</summary>
+        internal static IEnumerable<Entity> Interceptors(World w)
+        {
+            return w.GetSystem<XenonautAircraftSystem>().GetXenonautAircraft().Where(a => a.IsAlive() && a.HasHomeBase() && !a.HasSquadron()
+                && a.IsInAircraftStateMachine(AircraftStateMachineComponent.States.Grounded)
+                && !a.DropshipIdentifier().IsNot(Xenonauts.Common.Components.DropshipIdentifier.None()) && !a.Fuel().AtMinimum());
         }
     }
 }

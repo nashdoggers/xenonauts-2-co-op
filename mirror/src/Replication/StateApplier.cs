@@ -267,6 +267,9 @@ namespace X2Coop.Replication
 
         private static bool _hostLeft; // our world is not the host's any more
 
+        /// <summary>Nothing more comes for the world on screen: the host left it or stopped sending it, and no new copy was offered yet.</summary>
+        internal static bool HostLeft { get { return _hostLeft; } }
+
         /// <summary>
         /// The guest left the map, or could not load it, and has not asked for a new copy. Changes have
         /// nowhere to go, so none are kept: a full queue counts as a broken stream, and that used to
@@ -742,6 +745,8 @@ namespace X2Coop.Replication
                             return ApplySet(w, op, posLane, ready);
                         case DeltaOpKind.RemoveComponent:
                             return ApplyRemove(w, op);
+                        case DeltaOpKind.TimelineFlags:
+                            return ApplyFlags(w, op);
                         default:
                             FailedOps++;
                             return OpResult.Failed;
@@ -915,8 +920,42 @@ namespace X2Coop.Replication
             }
             Perf.Add(Perf.Part.Put, perf);
             Perf.AddType(op.ComponentType, perf);
+#if X2COOP_PROBES
+            TimelineMeter.Work(t, perf);
+            TimelineMeter.Taken(op);
+#endif
             AppliedSets++;
             return OpResult.Applied;
+        }
+
+        /// <summary>
+        /// TimelineFlags: some steps of the campaign's timeline have happened. They are switched off on the list the
+        /// guest has, without an Add, as in the host's game: nothing on the guest listens or reads it. Flags for another
+        /// list are refused; the world check then finds the difference at the host's next pause and sends the whole value.
+        /// </summary>
+        private static OpResult ApplyFlags(World w, DeltaOp op)
+        {
+            long perf = Perf.Now;
+            Type t = _types.Resolve(op.ComponentType, WorldTypes(w));
+            int gid = -1, cid;
+            if (t == typeof(Xenonauts.Strategy.Components.TimelineComponent) && w.ComponentManager.Lookup.TypeToId.TryGetValue(t, out cid)
+                && _map.Resolve(op.EntityId, forWrite: false, out gid) != EntityIdMap.Result.Missing && gid >= 0
+                && w.EntityManager.GetEntity(gid).Has(cid)
+                && w.ComponentManager.GetComponent(gid, cid) is Xenonauts.Strategy.Components.TimelineComponent line
+                && InPlaceMark.TakeFlags(line, op.Payload))
+            {
+#if X2COOP_PROBES
+                TimelineMeter.Work(t, perf);
+                TimelineMeter.Taken(op);
+#endif
+                Perf.Add(Perf.Part.Put, perf);
+                AppliedSets++;
+                return OpResult.Applied;
+            }
+            FailedOps++;
+            FailLog("flags", null, "apply set e=" + op.EntityId + " guest=" + gid + " t=" + (op.ComponentType ?? "-")
+                + " - the timeline's flags do not fit the list here");
+            return OpResult.Failed;
         }
 
         private static bool HasOwnObject(World w, int gid, int cid)
@@ -980,6 +1019,9 @@ namespace X2Coop.Replication
             {
                 return null;
             }
+#if X2COOP_PROBES
+            long line = Perf.Now;
+#endif
             try
             {
                 string json = Encoding.UTF8.GetString(payload);
@@ -1000,6 +1042,9 @@ namespace X2Coop.Replication
                 perf = Perf.Now;
                 fsResult r = _serializer.TryDeserialize(data, t, ref inst);
                 Perf.Add(Perf.Part.Build, perf);
+#if X2COOP_PROBES
+                TimelineMeter.Work(t, line);
+#endif
                 if (r.Failed || inst == null) { return null; }
                 return inst as IComponent;
             }

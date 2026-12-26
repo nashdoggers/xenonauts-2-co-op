@@ -79,8 +79,9 @@ namespace X2Coop.UI
             _runner = runner;
             _runner.MessageDecoded += OnMessage;
             _runner.NetEventReceived += OnNetEvent;
-            AddSection("Research", null, () => Research.ResearchPanel.Draw(IsHost, SessionClient.Status == "in-session", _hintStyle));
-            AddSection("Time", null, () => Orders.TimeLink.DrawPanel(_hintStyle));
+            AddSection("Research", () => Research.ResearchPanel.Visible(IsHost, SessionClient.Status == "in-session"),
+                () => Research.ResearchPanel.Draw(IsHost, SessionClient.Status == "in-session", _hintStyle));
+            AddSection("Time", Orders.TimeLink.PanelVisible, () => Orders.TimeLink.DrawPanel(_hintStyle));
             string pv = DebugSettings.Get("panel");
             _visible = pv != null && (pv.Equals("open", StringComparison.OrdinalIgnoreCase)
                 || pv.Equals("true", StringComparison.OrdinalIgnoreCase) || pv == "1");
@@ -138,6 +139,21 @@ namespace X2Coop.UI
 
         /// <summary>The panel is open and the mouse is on it.</summary>
         internal static bool UnderMouse { get { return _visible && _winRect.Contains(MouseInPanelUnits()); } }
+
+        /// <summary>What the button that ends the session is called now.</summary>
+        internal static string StopLabel { get { return _view.StopLabel ?? "Leave"; } }
+
+        /// <summary>
+        /// Place for a message below the banner that wants this width, all in 1080p units: in the middle, or
+        /// beside the open window, which is drawn over everything. The caller sets the height.
+        /// </summary>
+        internal static Rect MessageRect(float want, float screen, float top)
+        {
+            bool near = _visible && _winRect.y < top + 60f && _winRect.yMax > top;
+            float x, width;
+            PanelLayout.Across(want, screen, near ? _winRect.x : 0f, near ? _winRect.xMax : 0f, out x, out width);
+            return new Rect(x, top, width, 0f);
+        }
 
         /// <summary>Toggle the control panel (status line and banner are unaffected).</summary>
         public static void Toggle()
@@ -199,8 +215,12 @@ namespace X2Coop.UI
                 f.HasGuest = SessionHost.HasGuest;
                 f.HostSending = Mirror.MirrorState.HostJoinFreeze;
                 f.InBattle = Battle.BattleWatch.Streaming;
+                f.BattleAlone = Battle.BattleWatch.Blind;
+                f.Commands = Battle.BattleSwitches.Command;
                 f.BattleOpen = !f.OnMap && Battle.BattleWatch.Current != null;
-                f.BattleJoin = f.BattleOpen && Battle.BattleWatch.Enabled;
+                f.BattleJoin = f.BattleOpen && Battle.BattleWatch.Joinable;
+                f.BattleAgain = f.BattleJoin && Battle.BattleWatch.Open;
+                f.BattleWaits = f.HostSending && f.BattleOpen && Battle.BattleOrders.EndTurnWaits;
             }
             else if (f.Role == PanelRole.Guest)
             {
@@ -213,7 +233,8 @@ namespace X2Coop.UI
                 f.ReloadAsked = SessionClient.ResyncRequestInFlight;
                 f.SaveRefused = SessionClient.SaveRefused;
                 f.Retry = Rejoin.Shown ? Rejoin.Text : null;
-                f.InBattle = Battle.BattleMirror.Watching;
+                f.InBattle = Battle.BattleMirror.Watching && !Replication.StateApplier.HostLeft; // not a picture that stands still
+                f.Commands = Battle.BattleClicks.Commanding;
                 f.AirCombat = AirWatch.AirCombatLink.GuestText(_runner);
             }
             return f;
@@ -282,7 +303,7 @@ namespace X2Coop.UI
                 DrawStrip();
                 DrawBanner(w);
                 if (_view.Phase == PanelPhase.Live) { AirWatch.AirCombatView.Draw(_runner, w, h); }
-                Orders.TimeLink.DrawOverlay(scale, _bannerStyle);
+                Orders.TimeLink.DrawOverlay(w, _bannerStyle);
                 if (_visible) { DrawWindowFrame(w, h); }
                 else if (Typing) { GUIUtility.keyboardControl = 0; Typing = false; }
             }
@@ -309,6 +330,7 @@ namespace X2Coop.UI
             _skin.textField.fontSize = 16;
             _skin.textField.padding = new RectOffset(6, 6, 6, 6);
             _skin.toggle.fontSize = 14;
+            _skin.toggle.wordWrap = true; // the row of a squadron can be longer than the window is wide
             _skin.window.fontSize = 14;
             _titleStyle = new GUIStyle(_skin.label) { fontSize = 18, fontStyle = FontStyle.Bold };
             _hintStyle = new GUIStyle(_skin.label) { fontSize = 13 };
@@ -366,7 +388,7 @@ namespace X2Coop.UI
             if (show == 0f || (show > 0f && Time.realtimeSinceStartup - _phaseSince > show)) { return; }
             var text = new GUIContent(_view.Title);
             float w = Mathf.Min(screenWidth - 20f, Mathf.Max(300f, _bannerStyle.CalcSize(text).x + 40f));
-            var r = new Rect((screenWidth - w) * 0.5f, 92, w, 34); // others put their messages from y = 126 down
+            var r = new Rect((screenWidth - w) * 0.5f, PanelLayout.Top - 34f, w, 34); // others put their messages below it
             Fill(r, Back);
             _bannerStyle.normal.textColor = ToneColor(_view.Tone);
             bool bar = _view.Progress >= 0f;
@@ -417,7 +439,7 @@ namespace X2Coop.UI
             DrawActions(_view.Actions);
             Reports.ReportLink.DrawSwitch(IsHost, _hintStyle);
             if (IsHost) { Permissions.Draw(_hintStyle); }
-            DrawSections(Mathf.Clamp(_screenHeight - 420f, 160f, 560f));
+            DrawSections();
             if (GUILayout.Button(_details ? "-  Details" : "+  Details", _hintStyle)) { _details = !_details; }
             if (_details) { GUILayout.Label(DetailText(), _hintStyle); }
             GUILayout.EndVertical();
@@ -572,8 +594,10 @@ namespace X2Coop.UI
         private static void OnReloadClicked()
         {
             Log.Info("ui: resync clicked");
-            bool sent = SessionClient.RequestResyncByPlayer();
-            State.Say(!sent && State.HostBusy ? "The map reloads when your friend is back on the world map." : null, false);
+            SessionClient.RequestResyncByPlayer();
+            // While the host is off the map only a battle can come at once, and that waits for a quiet moment.
+            State.Say(!State.HostBusy ? null : SessionClient.ResyncRequestInFlight ? "You asked for it. It comes as soon as your friend's game can send it."
+                : "The map reloads when your friend is back on the world map.", false);
         }
 
         // ------------------------------------------------------------------

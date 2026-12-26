@@ -61,6 +61,7 @@ namespace X2Coop.Session
         // until HostReturned collapses it into the single auto-resync.
         private static readonly Stopwatch _resyncWatch = new Stopwatch();
         private static bool _hostBusy;
+        private static bool _hostAway; // off its map, also while we watch its battle: then nothing brings the map back but HostReturned
         private static bool _resyncOnActivate;
         private static bool _resyncOnReturn;
         private static bool _resyncOutstanding;
@@ -140,7 +141,7 @@ namespace X2Coop.Session
             _retryWatch.Reset();
             _ackWatch.Reset();
             _resyncWatch.Reset();
-            _hostBusy = false;
+            _hostBusy = _hostAway = false;
             _resyncOnActivate = false;
             _resyncOnReturn = false;
             _resyncOutstanding = false;
@@ -224,7 +225,7 @@ namespace X2Coop.Session
                         // Host went to battle/menu: pause the periodic resync
                         // clock (a resync mid-absence would stream a stale
                         // snapshot anyway).
-                        _hostBusy = true;
+                        _hostBusy = _hostAway = true;
                         // What the host sends next belongs to another world.
                         Replication.StateApplier.NoteHostLeft();
                         if (_resyncOutstanding)
@@ -240,13 +241,14 @@ namespace X2Coop.Session
                     }
                     else if (notice.Notice == SessionNoticeKind.HostReturned)
                     {
-                        _hostBusy = false;
+                        _hostBusy = _hostAway = false;
                         // Any request sent before the departure is stale by
                         // definition - the host-side pending offer either
                         // already streamed (answered) or timed out while the
                         // world was gone. Clear so exactly one fresh request
-                        // goes out below.
+                        // goes out below, not held back as too soon after it.
                         _resyncOutstanding = false;
+                        _resyncReqWatch.Reset();
                         if (_state == State.InSession)
                         {
                             MirrorMode mode = MirrorState.Mode;
@@ -277,8 +279,9 @@ namespace X2Coop.Session
                                         : "host returned to strategy");
                             }
                             // Detached/Off with no pending request: the guest
-                            // left the mirror (or never loaded it) - only an
-                            // explicit Resync rejoins.
+                            // left the mirror (or never loaded it) - nothing is
+                            // asked for here. Reload map brings it back, and so
+                            // does the copy the host sends of its next battle.
                         }
                     }
                     // Resynced is purely informational: the banner was already
@@ -332,6 +335,7 @@ namespace X2Coop.Session
                 if (msg is BattleCuesMsg cues) { Battle.BattleCues.OnCues(cues); return; }
                 if (msg is BattleBlastsMsg blasts) { Battle.BattleBlasts.OnBlasts(blasts); return; }
                 if (msg is BattleTalkMsg talk) { Battle.BattleTalk.OnTalk(talk); return; }
+                if (msg is BattleGoalsMsg goals) { Battle.BattleGoals.OnGoals(goals); return; }
                 if (msg is BattleSquadMsg squad) { Battle.BattleRequests.OnSquad(squad); return; }
                 if (msg is BattleResultMsg result) { Battle.BattleRequests.OnResult(result); return; }
                 if (msg is AirCombatStatusMsg air) { AirWatch.AirCombatLink.OnStatus(air, UnityEngine.Time.realtimeSinceStartup); return; }
@@ -426,6 +430,7 @@ namespace X2Coop.Session
                 Battle.BattleCues.Tick();
                 Battle.BattleBlasts.Tick();
                 Battle.BattleTalk.Tick();
+                Battle.BattleGoals.Tick();
                 Battle.BattleClicks.Tick();
 
                 MirrorMode mode = MirrorState.Mode;
@@ -479,7 +484,7 @@ namespace X2Coop.Session
                     && _resyncWatch.ElapsedMilliseconds >= (long)(resyncMins * 60000f))
                 {
                     _resyncWatch.Restart();
-                    RequestResync(ResyncReason.ManualRequest,
+                    RequestResync(ResyncReason.HostRequested,
                         "periodic resyncMinutes=" + resyncMins);
                 }
 
@@ -520,8 +525,8 @@ namespace X2Coop.Session
 
         /// <summary>
         /// T3.6: send ResyncReq on behalf of an external trigger - the Resync
-        /// button (ManualRequest), HostReturned (HostRequested) or the
-        /// resyncMinutes timer. Reuses SaveReceiver.SendResyncReq so every
+        /// button (ManualRequest), HostReturned or the resyncMinutes timer
+        /// (both HostRequested). Reuses SaveReceiver.SendResyncReq so every
         /// resync shares one wire path + the Resyncing banner flip. Externally
         /// -requested resyncs get a fresh failure-retry budget
         /// (SaveReceiver.NoteExternalResync) - only failure-driven retries are
@@ -540,7 +545,9 @@ namespace X2Coop.Session
         ///   - x2coop.resyncReqMinMs debounce after completion so click-spam
         ///     can't pipeline N full re-streams.
         /// </summary>
-        public static bool RequestResync(ResyncReason reason, string detail)
+        public static bool RequestResync(ResyncReason reason, string detail) { return RequestResync(reason, detail, false); }
+
+        private static bool RequestResync(ResyncReason reason, string detail, bool wantsBackIn)
         {
             NetTransport t = _runner != null ? _runner.Transport : null;
             if (_runner == null || t == null || t.CurrentRole != NetTransport.Role.Guest
@@ -556,7 +563,8 @@ namespace X2Coop.Session
                 _refusalLogged = true;
                 return false;
             }
-            if (_hostBusy)
+            if (wantsBackIn) { _resyncOnReturn = true; } // whatever becomes of this request
+            if (_hostBusy && !wantsBackIn)
             {
                 _resyncOnReturn = true;
                 Log.Info("session guest: ResyncReq deferred (host busy, fires on HostReturned): "
@@ -610,7 +618,9 @@ namespace X2Coop.Session
         {
             if (_saveRefused) { Log.Info("session guest: the player asks for the refused save again"); }
             _saveRefused = false;
-            return RequestResync(ResyncReason.ManualRequest, "manual resync button");
+            // One who quit to the main menu may have left a battle that still goes on, and the host can send that at
+            // once. With nothing to send the host ignores it.
+            return RequestResync(ResyncReason.ManualRequest, "manual resync button", MirrorState.Mode == MirrorMode.Detached);
         }
 
         /// <summary>The campaign ended and the guest has seen it: end the session here, as HostEnded does.</summary>
@@ -636,6 +646,7 @@ namespace X2Coop.Session
 
         /// <summary>The host is off the map (HostLeftStrategy seen, HostReturned not yet).</summary>
         internal static bool HostBusy => _hostBusy;
+        internal static bool HostAway => _hostAway;
 
         /// <summary>What an order answers while <see cref="HostBusy"/>: the host's game has no map to carry it out on.</summary>
         internal const string HostBusyText = "Your friend is in a battle or a menu. Try again when they are back.";
@@ -647,6 +658,7 @@ namespace X2Coop.Session
         internal static void RetryOnReturn()
         {
             _resyncOnReturn = true;
+            _resyncOnActivate = false; // one of the two is enough
             _lastMode = MirrorState.Mode; // Tick drops the request on a new detach; this one is wanted
         }
 
@@ -660,6 +672,13 @@ namespace X2Coop.Session
         {
             _resyncOutstanding = true;
             _resyncReqWatch.Restart();
+        }
+
+        /// <summary>No answer will come to the request that is out there: the next one is not a repeat of it.</summary>
+        internal static void DropResyncRequest()
+        {
+            _resyncOutstanding = false;
+            _resyncReqWatch.Reset();
         }
 
         /// <summary>

@@ -6,17 +6,22 @@ namespace X2Coop.Research
     /// <summary>The research part of the F6 window: the host's box, or the guest's list.</summary>
     internal static class ResearchPanel
     {
-        private static Vector2 _scroll;
         private static int _asking; // the project whose switch has to be confirmed
+
+        /// <summary>The host's box is always there, the guest's list once the host has sent it.</summary>
+        internal static bool Visible(bool hosting, bool inSession)
+        {
+            bool there = hosting || (inSession && ResearchLink.GuestView != null);
+            if (!there) { _asking = 0; } // Draw does not run then, and an open question must not wait for the next session
+            return there;
+        }
 
         /// <summary>Draws the section and returns how much taller the window must be for it.</summary>
         internal static float Draw(bool hosting, bool inSession, GUIStyle hint)
         {
             if (hosting) { return DrawHost(hint); }
             ResearchViewMsg v = inSession ? ResearchLink.GuestView : null;
-            if (v != null) { return DrawGuest(v, hint); }
-            _asking = 0;
-            return 0f;
+            return v != null ? DrawGuest(v, hint) : 0f;
         }
 
         private static float DrawHost(GUIStyle hint)
@@ -46,7 +51,6 @@ namespace X2Coop.Research
                 GUILayout.EndHorizontal();
                 return 110f;
             }
-            _scroll = GUILayout.BeginScrollView(_scroll);
             for (int i = 0; i < v.Keys.Length; i++)
             {
                 GUI.enabled = ready && i != active;
@@ -56,7 +60,6 @@ namespace X2Coop.Research
                 }
             }
             GUI.enabled = true;
-            GUILayout.EndScrollView();
             return 200f;
         }
     }

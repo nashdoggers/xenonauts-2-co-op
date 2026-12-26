@@ -65,12 +65,21 @@ namespace X2Coop.Battle
                 && (logic.IsInPhase(GCPhases.TURN_CONTROL) || logic.IsInPhase(GCPhases.DEPLOY_CONTROL));
         }
 
+        /// <summary>
+        /// The guest's copy of the host's battle, also while a fresh one is on its way. An action started then would
+        /// still be running when the connection drops and this copy is held again.
+        /// </summary>
+        internal static bool Held(World w)
+        {
+            return BattleWatch.IsBattle(w) && ((MirrorState.Active && ReferenceEquals(w, SaveReceiver.MirrorWorld))
+                || ReferenceEquals(w, SaveReceiver.OldCopy));
+        }
+
         private static bool Refuse(World w, string what)
         {
             try
             {
-                if (!MirrorState.Active || !BattleWatch.IsBattle(w)
-                    || !ReferenceEquals(w, SaveReceiver.MirrorWorld)) { return false; }
+                if (!Held(w)) { return false; }
                 if (Refused++ < 20) { Log.Info("battle-mirror: refused " + what + " (only the host acts)"); }
                 return true;
             }
@@ -84,7 +93,11 @@ namespace X2Coop.Battle
         private static bool ProduceActPrefix(ActionSystem __instance, EntityActCommand command)
         {
             if (Refuse(__instance.World, "act " + (command != null ? command.GetType().Name : "?"))) { BattleClicks.Act(command); }
-            else if (command == null || command.Parameters == null || !BattleOrders.HostMayNot(command.Parameters.Actor, command.UserInitiated)) { return true; }
+            else if (command == null || command.Parameters == null || !BattleOrders.HostMayNot(command.Parameters.Actor, command.UserInitiated))
+            {
+                BattleOrders.HostOrdered(command);
+                return true;
+            }
             // Callers may wait on it.
             if (command != null && command.Promise == null)
             {
@@ -107,8 +120,7 @@ namespace X2Coop.Battle
 
         private static bool CanEndTurnPrefix(GroundCombatUIStateSystem __instance, ref bool __result)
         {
-            if (!MirrorState.Active || !BattleWatch.IsBattle(__instance.World)
-                || !ReferenceEquals(__instance.World, SaveReceiver.MirrorWorld)) { return true; }
+            if (!Held(__instance.World)) { return true; }
             __result = BattleClicks.MayEndTurn && !BattleRequests.Squad.GuestReady; // already said yes: a second yes would take it back
             return false;
         }

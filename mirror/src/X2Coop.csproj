@@ -4,7 +4,7 @@
     <TargetFramework>net472</TargetFramework>
     <LangVersion>latest</LangVersion>
     <DebugType>portable</DebugType>
-    <!-- Assembly version attributes live in Properties/AssemblyInfo.cs (single source: 0.2.0) -->
+    <!-- Assembly version attributes live in Properties/AssemblyInfo.cs (single source: 0.2.1) -->
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
 
     <!-- Game install dir: env X2_DIR wins, else the default Steam path. -->

@@ -43,6 +43,7 @@
     <Compile Include="..\..\src\Net\BattleCueMessages.cs" Link="Net\BattleCueMessages.cs" />
     <Compile Include="..\..\src\Net\BattleBlastMessages.cs" Link="Net\BattleBlastMessages.cs" />
     <Compile Include="..\..\src\Net\BattleTalkMessages.cs" Link="Net\BattleTalkMessages.cs" />
+    <Compile Include="..\..\src\Net\BattleGoalsMessages.cs" Link="Net\BattleGoalsMessages.cs" />
     <Compile Include="..\..\src\Battle\BattleRules.cs" Link="Battle\BattleRules.cs" />
     <Compile Include="..\..\src\Battle\BattleWords.cs" Link="Battle\BattleWords.cs" />
     <Compile Include="..\..\src\Net\AirCombatMessages.cs" Link="Net\AirCombatMessages.cs" />
@@ -70,12 +71,14 @@
          so it links + runs here. -->
     <Compile Include="..\..\src\UI\CoopPanelState.cs" Link="UI\CoopPanelState.cs" />
     <Compile Include="..\..\src\UI\CoopPanelText.cs" Link="UI\CoopPanelText.cs" />
+    <Compile Include="..\..\src\UI\PanelLayout.cs" Link="UI\PanelLayout.cs" />
     <Compile Include="..\..\src\Net\PeerFilter.cs" Link="Net\PeerFilter.cs" />
     <!-- T5.2: send-tick accumulator + packet packer are deliberately
          game-free (no Artitas/UnityEngine - DeltaSender owns them in-game)
          so they link + run here. -->
     <Compile Include="..\..\src\Replication\DeltaQueue.cs" Link="Replication\DeltaQueue.cs" />
     <Compile Include="..\..\src\Replication\DeltaPacker.cs" Link="Replication\DeltaPacker.cs" />
+    <Compile Include="..\..\src\Replication\TimelineFlags.cs" Link="Replication\TimelineFlags.cs" />
     <!-- T5.3: the entity-id map, pos coalescer and type resolver are
          deliberately game-free (world access arrives as delegates) so they
          link + run here; StateApplier/MappingEntityConverter stay in-game. -->

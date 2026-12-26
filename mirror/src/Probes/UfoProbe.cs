@@ -51,7 +51,7 @@ namespace X2Coop.Probes
                 {
                     _nextLog = now + 0.25f;
                     LogMap(w, host);
-                    if (host && _t0 > 0f) { KeepClockRunning(w); }
+                    if (host && _t0 > 0f) { KeepClockRunning(w, _speed); }
                 }
                 if (!host) { return; }
                 if (Session.SessionHost.GuestPeerId < 0 || Mirror.MirrorState.HostJoinFreeze
@@ -109,7 +109,7 @@ namespace X2Coop.Probes
                     Next(now, 3f);
                     return;
                 case 4:
-                    if (DebugSettings.GetInt("ufoNoIntercept", 0) == 0) { Launch(w, squads); }
+                    if (DebugSettings.GetInt("ufoNoIntercept", 0) == 0) { Launch(w, squads, _ufo); }
                     Next(now, 1f);
                     return;
                 case 5:
@@ -144,7 +144,8 @@ namespace X2Coop.Probes
 
         private static void Next(float now, float secs) { _step++; _next = now + secs; }
 
-        private static void Spawn(World w)
+        /// <summary>At the city next to the base, or that many units away from the base on the way there (1920 units are the whole map).</summary>
+        internal static void Spawn(World w, float away = 0f)
         {
             string file = DebugSettings.Get("ufoDef");
             if (string.IsNullOrEmpty(file)) { file = "ufo/ufo^infiltration_scout.json"; }
@@ -154,10 +155,12 @@ namespace X2Coop.Probes
             Vector3 at = b.Position().value;
             Entity city = Cities(w).Where(c => (c.Position().value - at).sqrMagnitude > 0.01f)
                 .OrderBy(c => (c.Position().value - at).sqrMagnitude).First();
-            def.SpawnRule = global::Strategy.Data.MissionSpawnRule.TargetPosition(city.Position().value);
+            Vector3 from = city.Position().value;
+            if (away > 0f) { from = at + (from - at).normalized * away; }
+            def.SpawnRule = global::Strategy.Data.MissionSpawnRule.TargetPosition(from);
             def.LandChance = 0f;
             def.MinimumAirborneDuration = TimeSpan.FromHours(40); // still in the air when it is shot down
-            Log.Info("ufo: asking for " + file + " at " + At(city) + " base at " + At(b));
+            Log.Info("ufo: asking for " + file + " at " + At(from) + " base at " + At(b));
             w.QueueEvent(new CreateMissionRequest
             {
                 AutoStart = true,
@@ -165,7 +168,7 @@ namespace X2Coop.Probes
             });
         }
 
-        private static void Launch(World w, XenonautSquadronSystem squads)
+        internal static void Launch(World w, XenonautSquadronSystem squads, Entity ufo)
         {
             var sys = w.GetSystem<XenonautAircraftSystem>();
             foreach (Entity a in sys.GetXenonautAircraft())
@@ -176,10 +179,10 @@ namespace X2Coop.Probes
             Entity jet = sys.GetXenonautAircraft().FirstOrDefault(a =>
                 a.IsInAircraftStateMachine(AircraftStateMachineComponent.States.Grounded)
                 && !a.DropshipIdentifier().IsNot(Xenonauts.Common.Components.DropshipIdentifier.None()));
-            if (jet == null || !Alive(_ufo)) { Log.Warn("ufo: nothing to launch or no target"); return; }
-            var r = squads.CanCreateSquadronAndLaunch(new[] { jet }, _ufo);
+            if (jet == null || !Alive(ufo)) { Log.Warn("ufo: nothing to launch or no target"); return; }
+            var r = squads.CanCreateSquadronAndLaunch(new[] { jet }, ufo);
             Log.Info("ufo: launch " + Show(jet) + " allowed=" + r.Succeeded + " " + r.FormattedMessages);
-            squads.CreateSquadronAndLaunch(new[] { jet }, _ufo);
+            squads.CreateSquadronAndLaunch(new[] { jet }, ufo);
         }
 
         // What AirCombatMission.ProcessOutcomeForAliens does to a beaten squadron.
@@ -197,7 +200,7 @@ namespace X2Coop.Probes
         }
 
         // Nobody can click a hidden game: close windows and undo the pauses they made.
-        private static void KeepClockRunning(World w)
+        internal static void KeepClockRunning(World w, int speed)
         {
             var ui = w.GetSystem<StrategyUISystem>();
             StrategyUIStates s = ui.StateMachine.State;
@@ -208,7 +211,7 @@ namespace X2Coop.Probes
             }
             var clock = w.GetSystem<TimeTransitionSystem>();
             if (clock.IsPaused()) { w.HandleEvent(TimeControlCommand.Resume(true)); }
-            TimeControlCommand want = TimeControlCommand.SetSpeedTo(_speed < 0 ? 1 : _speed);
+            TimeControlCommand want = TimeControlCommand.SetSpeedTo(speed < 0 ? 1 : speed);
             if (clock.GameTimeAdvancePerUpdate != want.GameTimePerUpdate) { w.HandleEvent(want); }
         }
 
@@ -232,7 +235,7 @@ namespace X2Coop.Probes
                 + " n=" + n + map);
         }
 
-        private static string Show(Entity e)
+        internal static string Show(Entity e)
         {
             if (e == null) { return "null"; }
             if (!e.IsAlive()) { return "#" + e.ID + " dead"; }
@@ -257,16 +260,14 @@ namespace X2Coop.Probes
             return sb.ToString();
         }
 
-        private static string At(Entity e)
-        {
-            Vector3 p = e.Position().value;
-            return p.x.ToString("0.00") + "," + p.y.ToString("0.00");
-        }
+        private static string At(Entity e) { return At(e.Position().value); }
+
+        private static string At(Vector3 p) { return p.x.ToString("0.00") + "," + p.y.ToString("0.00"); }
 
         private static bool Alive(Entity e) { return e != null && e.IsAlive(); }
 
         internal static IEnumerable<Entity> Bases(World w) { return w.FindAllEntitiesMatching(StrategyArchetypes.GeoBase); }
-        private static IEnumerable<Entity> Cities(World w)
+        internal static IEnumerable<Entity> Cities(World w)
         {
             return w.FindAllEntitiesMatching(Matcher.All<global::Strategy.Components.Geoscape.CityStateMachineComponent>());
         }

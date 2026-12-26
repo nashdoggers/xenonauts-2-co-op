@@ -128,9 +128,9 @@ namespace X2Coop.Mirror
         /// <summary>A save, load, delete or new-game action of the player was refused.</summary>
         internal static void NoteBlocked()
         {
-            Notice(ScreenGuard.StrategyWorld != null
+            Notice(SaveReceiver.HostCopyOpen() // on the map or in a battle
                 ? "This is the host's campaign. Saving and loading are off here."
-                : "You are still in a co-op session. Press F6, then Leave, to play your own campaign.");
+                : "You are still in a co-op session. Press F6, then " + UI.CoopPanel.StopLabel + ", to play your own campaign.");
         }
 
         internal static void Notice(string text)
@@ -166,7 +166,7 @@ namespace X2Coop.Mirror
                 : "The connection to the host was lost.";
         }
 
-        /// <summary>Runner.OnGUI: the message, below the co-op banner.</summary>
+        /// <summary>Runner.OnGUI: the message, below the co-op banner, the pause line and the hint.</summary>
         internal static void Draw()
         {
             string text = Text;
@@ -174,28 +174,34 @@ namespace X2Coop.Mirror
             float scale = Mathf.Max(1f, Screen.height / 1080f);
             Matrix4x4 old = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f)) * old;
-            try
-            {
-                if (_style == null)
-                {
-                    _style = new GUIStyle(GUI.skin.box)
-                    {
-                        fontSize = 16, wordWrap = true, alignment = TextAnchor.MiddleCenter,
-                        padding = new RectOffset(16, 16, 10, 10),
-                    };
-                    _style.normal.textColor = Color.white;
-                }
-                const float w = 620f;
-                float h = _style.CalcHeight(new GUIContent(text), w);
-                float x = (Screen.width / scale - w) * 0.5f;
-                GUI.Box(new Rect(x, 128, w, h), text, _style);
-                bool ended = MirrorState.Mode == MirrorMode.Ended;
-                if (!GUI.Button(new Rect(x + w - 150, 132 + h, 150, 28), ended ? "Main menu now" : "OK")) { return; }
-                if (!ended) { NoticeAge.Reset(); return; }
-                var sm = XenonautsMain.Instance != null ? XenonautsMain.Instance.ScreenManager : null;
-                if (sm != null && !sm.IsTransitioning) { ToMenu(sm); }
-            }
+            try { DrawAt(text, Screen.width / scale); }
             finally { GUI.matrix = old; }
+        }
+
+        /// <summary>screen is its width in 1080p units.</summary>
+        internal static void DrawAt(string text, float screen)
+        {
+            if (_style == null)
+            {
+                _style = new GUIStyle(GUI.skin.box)
+                {
+                    fontSize = 16, wordWrap = true, alignment = TextAnchor.MiddleCenter,
+                    padding = new RectOffset(16, 16, 10, 10),
+                };
+                _style.normal.textColor = Color.white;
+            }
+            Rect r = UI.CoopPanel.MessageRect(620f, screen,
+                UI.PanelLayout.Top + 2f + Orders.TimeLink.OverlayHeight + UI.GuestHintView.Room);
+            r.height = _style.CalcHeight(new GUIContent(text), r.width);
+#if X2COOP_PROBES
+            Probes.PanelFixProbe.NoticeAt = r;
+#endif
+            GUI.Box(r, text, _style);
+            bool ended = MirrorState.Mode == MirrorMode.Ended;
+            if (!GUI.Button(new Rect(r.xMax - 150, r.yMax + 4, 150, 28), ended ? "Main menu now" : "OK")) { return; }
+            if (!ended) { NoticeAge.Reset(); return; }
+            var sm = XenonautsMain.Instance != null ? XenonautsMain.Instance.ScreenManager : null;
+            if (sm != null && !sm.IsTransitioning) { ToMenu(sm); }
         }
 
         internal static void Reset()

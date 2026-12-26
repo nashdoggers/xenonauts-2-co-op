@@ -30,7 +30,7 @@ namespace X2Coop.Probes
             return "refuseSave probe " + _refused;
         }
 
-        private static string Press<T>(string button) where T : UnityEngine.MonoBehaviour
+        internal static string Press<T>(string button) where T : UnityEngine.MonoBehaviour
         {
             foreach (T screen in UnityEngine.Object.FindObjectsOfType<T>())
             {

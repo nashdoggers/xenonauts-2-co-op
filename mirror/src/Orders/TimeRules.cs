@@ -144,6 +144,16 @@ namespace X2Coop.Orders
             return p;
         }
 
+        /// <summary>The line on top of the map while the clock is held, or null. It names a key only where that key lets time go on.</summary>
+        public static string PauseText(bool host, PausedBy by, TimeRule rule)
+        {
+            if (by == PausedBy.None) { return null; }
+            string who = by == (PausedBy.Host | PausedBy.Guest) ? "Paused by both players"
+                : (by == PausedBy.Host) == host ? "Paused by you" : host ? "Paused by the guest" : "Paused by the host";
+            return host ? who + ". Pick a speed to go on."
+                : rule == TimeRule.Either || (rule == TimeRule.GuestPauses && by == PausedBy.Guest) ? who + ". Space to go on." : who;
+        }
+
         /// <summary>What is left of a pause when the guest is gone. When hosting ends, nothing is.</summary>
         public static PausedBy WithoutGuest(PausedBy holds, bool hosting)
         {

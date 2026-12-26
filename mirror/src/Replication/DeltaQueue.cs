@@ -57,6 +57,7 @@ namespace X2Coop.Replication
             public object Snapshot { get; set; }   // owned component copy (null once serialized or on remove)
             public byte[] Payload { get; set; }    // serialized wire bytes once produced
             public bool SerFailed { get; set; }    // payload can never be produced - drop at drain
+            public bool FlagsOnly;           // the payload is TimelineFlags, not the component
             public long Order;               // when this pair was first written (Put stamps it)
         }
 
@@ -169,6 +170,16 @@ namespace X2Coop.Replication
         }
 
         /// <summary>
+        /// A whole value of this component, or its removal, still waits to be sent. Flags alone may not take its
+        /// place: the guest does not have the list they belong to yet.
+        /// </summary>
+        internal bool WaitsWhole(int entityId, int componentId)
+        {
+            PendingOp old;
+            return _pend.TryGetValue(Key(entityId, componentId), out old) && !old.FlagsOnly;
+        }
+
+        /// <summary>
         /// Called after a tick's structural ops have been emitted into a
         /// StateDelta - clears the ordered list + dedup map. Dead tracking
         /// persists (it is session truth, not window truth).
@@ -188,6 +199,18 @@ namespace X2Coop.Replication
         {
             _pend.Clear();
             CommitStructural();
+        }
+
+        /// <summary>
+        /// A full copy was just cut: what waited is in it. The copy may also hold a new thing under a number whose
+        /// old owner was deleted. Its create is dropped with the rest of that frame and would have lifted the ban,
+        /// so it is lifted here, or no change of that thing would ever be sent. Numbers still unused stay banned.
+        /// </summary>
+        /// <param name="inCopy">The host has something alive under this number.</param>
+        internal void StartFrom(Func<int, bool> inCopy)
+        {
+            ClearOps();
+            _dead.RemoveWhere(id => inCopy(id));
         }
 
         /// <summary>All pending records for an entity id (delete path).</summary>

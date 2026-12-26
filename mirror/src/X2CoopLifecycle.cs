@@ -194,6 +194,9 @@ namespace X2Coop
                 // Guest building orders: lets the game's placement rules check the guest's building.
                 try { Orders.BuildLink.Apply(_patcher); }
                 catch (Exception ex) { Log.Exception("BuildLink.Apply", ex); }
+                // What the host's own click does to people is checked again when it is carried out.
+                try { Session.HostHands.Apply(_patcher); }
+                catch (Exception ex) { Log.Exception("HostHands.Apply", ex); }
                 try { Orders.RenameLink.Apply(_patcher); }
                 catch (Exception ex) { Log.Exception("RenameLink.Apply", ex); }
                 try { Orders.AircraftButtons.Apply(_patcher); }
@@ -223,10 +226,12 @@ namespace X2Coop
                     Log.Exception("SocialInput.Apply", ex);
                 }
                 Battle.BattleMirror.Apply(_patcher);
+                Battle.BattleBoxes.Apply(_patcher);
                 Battle.BattleClicks.Apply(_patcher);
                 Battle.BattleCues.Apply(_patcher);
                 Battle.BattleBlasts.Apply(_patcher);
                 Battle.BattleTalk.Apply(_patcher);
+                Battle.BattleGoals.Apply(_patcher);
 
                 // T5.1: host replication source - postfixes on
                 // World.ApplyComponentMutation / CreateEntity /

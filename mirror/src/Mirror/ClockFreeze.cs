@@ -76,7 +76,8 @@ namespace X2Coop.Mirror
         /// (<see cref="MirrorState.HostJoinFreeze"/>) or while this
         /// TimeTransitionSystem belongs to the guest's bound mirror world
         /// (<see cref="Session.SaveReceiver.MirrorWorld"/> - resolves under
-        /// MirrorMode.Active or PendingActivate-with-bound-world, T3.6).
+        /// MirrorMode.Active or PendingActivate-with-bound-world, T3.6) or to the
+        /// copy a download is about to replace (<see cref="Session.SaveReceiver.OldCopy"/>).
         /// Per-system gating: the patch fires for
         /// every world's UpdateTimeOnBase, so the guest half MUST compare
         /// world identity - anything else would freeze the host's world too.
@@ -91,6 +92,11 @@ namespace X2Coop.Mirror
                 }
                 World mirror = Session.SaveReceiver.MirrorWorld;
                 if (mirror != null && ReferenceEquals(__instance.World, mirror))
+                {
+                    return false;
+                }
+                World old = Session.SaveReceiver.OldCopy; // still on screen while a new copy is on its way
+                if (old != null && ReferenceEquals(__instance.World, old))
                 {
                     return false;
                 }

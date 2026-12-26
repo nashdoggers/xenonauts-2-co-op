@@ -27,12 +27,21 @@ namespace X2Coop.Battle
         private static bool _open;
         private static Entity _who, _selected;
         private static string _title = string.Empty;
-        private static float _next, _height = 300f, _scale = 1f;
+        private static float _next, _height = 300f, _scale = 1f, _screen = 1080f;
         private static Rect _rect = new Rect(-1f, 0f, Width, 300f);
         private static Vector2 _scroll;
         private static GUIStyle _head, _text;
 
         internal static bool IsOpen { get { return _open; } }
+
+        internal static bool UnderMouse
+        {
+            get
+            {
+                Vector3 m = Input.mousePosition;
+                return _open && _rect.Contains(new Vector2(m.x, Screen.height - m.y) / _scale);
+            }
+        }
 
         internal static List<Row> In(string place)
         {
@@ -134,6 +143,7 @@ namespace X2Coop.Battle
             if (!_open) { return; }
             _scale = Mathf.Max(1f, Screen.height / 1080f);
             float w = Screen.width / _scale, h = Screen.height / _scale;
+            _screen = h;
             if (_rect.x < 0f && _rect.y == 0f) { _rect.x = (w - Width) * 0.5f; _rect.y = h * 0.2f; }
             _rect.width = Width;
             _rect.height = _height + 34f; // measured on the last repaint
@@ -143,18 +153,33 @@ namespace X2Coop.Battle
             GUI.matrix = Matrix4x4.Scale(new Vector3(_scale, _scale, 1f)) * old;
             try
             {
-                if (_head == null)
-                {
-                    _head = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = true };
-                    _text = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true };
-                    _head.normal.textColor = _text.normal.textColor = Color.white;
-                }
+                Styles();
                 _rect = GUI.Window(WindowId, _rect, Body, string.Empty);
             }
             finally { GUI.matrix = old; }
         }
 
+        private static void Styles()
+        {
+            if (_head != null) { return; }
+            _head = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = true };
+            _text = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true };
+            _head.normal.textColor = _text.normal.textColor = Color.white;
+        }
+
         private static void Body(int id)
+        {
+            int item;
+            bool close;
+            string place = Contents(out item, out close);
+            GUI.DragWindow(new Rect(0f, 0f, _rect.width - 80f, 24f));
+            // Last: both empty the list this window was drawn from.
+            if (place != null) { Press(item, place); }
+            if (close) { Close(); }
+        }
+
+        /// <summary>Everything in the window. Returns where to move the item whose button was pressed, or null.</summary>
+        private static string Contents(out int item, out bool close)
         {
             Color colour = GUI.color;
             GUI.color = new Color(0.07f, 0.09f, 0.12f, 0.96f);
@@ -164,15 +189,15 @@ namespace X2Coop.Battle
             GUILayout.BeginHorizontal();
             GUILayout.Label(_title, _head);
             GUILayout.FlexibleSpace();
-            bool close = GUILayout.Button("Close", GUILayout.Width(70f));
+            close = GUILayout.Button("Close", GUILayout.Width(70f));
             GUILayout.EndHorizontal();
 
-            int id2 = 0;
-            string place2 = null;
+            item = 0;
+            string to = null;
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !BattleRequests.Waiting && BattleClicks.Queued == 0;
             int lines = BattlePlaces.All.Sum(p => 1 + Math.Max(1, In(p).Count));
-            _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(Mathf.Min(lines * 27f + 12f, 620f)));
+            _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(UI.PanelLayout.PackList(lines, _screen)));
             foreach (string place in BattlePlaces.All)
             {
                 GUILayout.Label(BattleWords.Place(place), _head);
@@ -185,7 +210,7 @@ namespace X2Coop.Battle
                     GUILayout.FlexibleSpace();
                     foreach (Choice c in row.Choices)
                     {
-                        if (GUILayout.Button(c.Text, GUILayout.MinWidth(62f))) { id2 = row.Id; place2 = c.Place; }
+                        if (GUILayout.Button(c.Text, GUILayout.MinWidth(62f))) { item = row.Id; to = c.Place; }
                     }
                     GUILayout.EndHorizontal();
                 }
@@ -196,10 +221,36 @@ namespace X2Coop.Battle
             GUILayout.Label(BattleClicks.Line ?? string.Empty, _text);
             GUILayout.EndVertical();
             if (UnityEngine.Event.current.type == EventType.Repaint) { _height = GUILayoutUtility.GetLastRect().height; }
-            GUI.DragWindow(new Rect(0f, 0f, _rect.width - 80f, 24f));
-            // Last: both empty the list this window was drawn from.
-            if (place2 != null) { Press(id2, place2); }
-            if (close) { Close(); }
+            return to;
         }
+
+#if X2COOP_PROBES
+        /// <summary>Fills the window with this many made-up things on the ground, draws it by hand and says where it would end on a screen this high.</summary>
+        internal static float ProbeEnd(int things, float screen, Action<Action> pass)
+        {
+            float was = _screen, height = _height;
+            Rows.Clear();
+            Rows[BattlePlaces.Ground] = Enumerable.Range(1, things).Select(n => new Row
+            {
+                Id = -n, Text = "Test thing " + n, Choices = new[] { new Choice { Place = BattlePlaces.Hand, Text = "Hand 4" }, new Choice { Place = BattlePlaces.Pack, Text = "Backpack 8" } },
+            }).ToList();
+            _screen = screen;
+            _title = "Test soldier: 60 time units to spend";
+            pass(() =>
+            {
+                Styles();
+                GUILayout.BeginArea(new Rect(0f, 0f, Width, 2000f), GUIContent.none, GUI.skin.window);
+                int item;
+                bool close;
+                Contents(out item, out close);
+                GUILayout.EndArea();
+            });
+            float end = screen * 0.2f + _height + 34f;
+            Rows.Clear();
+            _screen = was;
+            _height = height;
+            return end;
+        }
+#endif
     }
 }

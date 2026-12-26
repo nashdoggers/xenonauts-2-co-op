@@ -71,6 +71,7 @@ namespace X2Coop.Probes
 
         internal static void AfterCompare(DriftCheckMsg m, List<int> diffs)
         {
+            FixmapProbe.AfterCompare(m, diffs);
             if (DebugSettings.GetInt("driftFalse", 0) == 0) { return; }
             for (int i = 0; i + 1 < m.Data.Length;)
             {

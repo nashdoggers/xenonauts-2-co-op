@@ -76,6 +76,7 @@ namespace X2Coop.Net
         // -- the host's ground battle on the guest's screen (Battle/BattleWatch.cs; 65-74 are theirs) --
         BattleCues = 65,      // H->G  walking, shots and sounds to show (BattleCueMessages.cs)
         BattleBlasts = 68,    // H->G  things thrown and explosions to show (BattleBlastMessages.cs)
+        BattleGoals = 66,     // H->G  the mission goals and notices on the host's screen (BattleGoalsMessages.cs)
         BattleTalk = 67,      // H->G  a conversation on the host's screen (BattleTalkMessages.cs)
         // -- guest soldier orders in battle (off unless the host enables them; 75-84 are theirs) --
         BattleSquad = 75,     // H->G  who commands whom, what they can do, what they can see
@@ -114,8 +115,8 @@ namespace X2Coop.Net
         MissedDelta = 1,       // seq gap observed (reorder/loss beyond repair)
         HashMismatch = 2,      // T5.5 HashResp did not match host hash
         SaveLoadFailed = 3,    // guest failed to load a previous SaveOffer stream
-        HostRequested = 4,     // host decided the guest must resync (e.g. battle return)
-        ManualRequest = 5,     // T3.6: guest pressed Resync / periodic resyncMinutes timer
+        HostRequested = 4,     // the guest's game asks by itself (host is back, firewall, resyncMinutes timer)
+        ManualRequest = 5,     // T3.6: the player pressed Reload map, and nothing else: the host then forgets failed copies
     }
 
     /// <summary>SessionNotice kinds (spec section 6).</summary>
@@ -141,6 +142,8 @@ namespace X2Coop.Net
         DeleteEntity = 3,
         /// <summary>Component removed from a live entity (rare); Payload unused.</summary>
         RemoveComponent = 4,
+        /// <summary>Which steps of a long TimelineComponent are still active; Payload = Replication/TimelineFlags.</summary>
+        TimelineFlags = 5,
     }
 
     /// <summary>
@@ -419,7 +422,7 @@ namespace X2Coop.Net
     /// [seq:int64][hostSendTicks:int64][opCount:uint16][ops]. hostSendTicks is
     /// the host's UTC clock at send time (informational - the guest uses it for
     /// staleness/lag metrics, never for ordering; Seq is the ordering authority).
-    /// Kind byte 1..4 = <see cref="DeltaOpKind"/>.
+    /// Kind byte 1..5 = <see cref="DeltaOpKind"/>.
     /// </summary>
     internal static class DeltaOpWire
     {
@@ -433,7 +436,7 @@ namespace X2Coop.Net
             {
                 w.Put(ops[i].EntityId);
                 byte kind = (byte)ops[i].Kind;
-                if (kind < 1 || kind > 4) return false;
+                if (kind < 1 || kind > 5) return false;
                 w.Put(kind);
                 if (!w.PutString(ops[i].ComponentType ?? string.Empty, WireLimits.MaxComponentTypeBytes)) return false;
                 byte[] p = ops[i].Payload;
@@ -455,7 +458,7 @@ namespace X2Coop.Net
             {
                 ops[i].EntityId = r.GetInt();
                 byte kind = r.GetByte();
-                if (kind < 1 || kind > 4) { r.Fail(); ops = new DeltaOp[0]; return; }
+                if (kind < 1 || kind > 5) { r.Fail(); ops = new DeltaOp[0]; return; }
                 ops[i].Kind = (DeltaOpKind)kind;
                 ops[i].ComponentType = r.GetString(WireLimits.MaxComponentTypeBytes);
                 ops[i].Payload = r.GetBytesWithLength(WireLimits.MaxOpPayloadBytes);

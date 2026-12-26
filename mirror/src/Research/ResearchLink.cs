@@ -98,8 +98,11 @@ namespace X2Coop.Research
         {
             return _world != null && ReferenceEquals(_world, Session.ScreenGuard.StrategyWorld)
                 && !Mirror.MirrorState.HostJoinFreeze && Session.SessionHost.GuestPeerId >= 0
-                && _runner != null && _runner.SessionId == _session;
+                && _runner != null && _runner.SessionId == _session && !_hostDeciding;
         }
+
+        // Set only while an order is handled: lists still go out while the host reads a box.
+        private static bool _hostDeciding;
 
         private static void Bind(World w)
         {
@@ -173,7 +176,10 @@ namespace X2Coop.Research
 #endif
             byte[] reply;
             Receipt r;
-            if (!_gate.TryHandle(true, msg.Data, out reply)) { return; }
+            // The host's own "cancel this research?" box starts his project without looking at the queue again.
+            _hostDeciding = Ready() && Session.HostHands.Deciding(_world);
+            try { if (!_gate.TryHandle(true, msg.Data, out reply)) { return; } }
+            finally { _hostDeciding = false; }
             Wire.TryReceipt(reply, out r);
             string name;
             if (!_names.TryGetValue(asked.Target, out name)) { name = "an unknown project"; }

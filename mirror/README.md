@@ -16,7 +16,7 @@ The host streams its campaign to one guest, who sees the geoscape live. The host
 
 - `src/Session`: bounded join watchdog, so a stalled guest cannot hold the host's clock forever. The deadline is armed before any other work in `QueueOnAccept`.
 - `src/Net/PeerFilter.cs`: the host refuses peers outside loopback, private and link-local IPv4 and Radmin's 26.x range. Traffic is unencrypted and the connect key is public: use a password-protected Radmin network and never forward the port.
-- Version `0.2.0`, so it will not pair with an upstream build. The manifest targets game 7.29.0.
+- Version `0.2.1`, so it will not pair with an upstream build. The manifest targets game 7.29.0.
 - Upstream's journal, plans and deploy scripts are not copied: see the original repository.
 
 ## Build

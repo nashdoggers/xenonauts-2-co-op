@@ -43,8 +43,12 @@ namespace X2Coop.UI
         public int SilentSeconds;    // since anything arrived from the other side
         public string Retry;         // guest: a sentence while the mod tries again by itself, else null
         public bool InBattle;        // both see the same battle
+        public bool BattleAlone;     // host: the friend is connected but does not see this battle
+        public bool Commands;        // host: the guest may command soldiers; guest: it is commanding some, or may be given one
         public bool BattleOpen;      // host: a ground battle is open
-        public bool BattleJoin;      // host: a friend who connects now gets into it
+        public bool BattleJoin;      // host: a friend who connects now, or is here without it, gets into it
+        public bool BattleAgain;     // host: the friend sees this battle already and waits for a fresh copy of it
+        public bool BattleWaits;     // host: soldiers and the end of the turn wait for the friend who is loading
         public string AirCombat;     // guest: a sentence about the host's air combat, else null
     }
 
@@ -357,6 +361,13 @@ namespace X2Coop.UI
                         "Your friend presses F6, types your Radmin VPN address and presses Join.");
                     break;
                 case PanelPhase.HostSending:
+                    if (f.BattleOpen) // only the world map's clock is held, nothing in a battle is
+                    {
+                        Set(ref v, PanelTone.Busy, PanelActions.Stop, "Your friend is loading this battle.",
+                            "You can play on." + (f.BattleWaits ? " Their soldiers wait until they are in, and so does the end of the turn." : string.Empty));
+                        v.BannerSeconds = 8f;
+                        break;
+                    }
                     Set(ref v, PanelTone.Busy, PanelActions.Stop, "Your friend is loading. Your clock is paused.",
                         "It starts again when they are ready. This can take a minute or two.");
                     v.BannerSeconds = -1f;
@@ -370,7 +381,26 @@ namespace X2Coop.UI
                     if (f.InBattle)
                     {
                         Set(ref v, PanelTone.Good, PanelActions.Stop, "In the battle with your friend.",
-                            "Open Battle below to choose which soldiers they command.");
+                            f.Commands ? "Open Battle below to choose which soldiers they command."
+                                : "They only watch. To let them command soldiers, open Battle below.");
+                        break;
+                    }
+                    if (f.BattleAlone)
+                    {
+                        Set(ref v, PanelTone.Busy, PanelActions.Stop, "Your friend is not in this battle.",
+                            "Nobody waits for them. You command all soldiers for now.");
+                        break;
+                    }
+                    if (f.BattleAgain)
+                    {
+                        Set(ref v, PanelTone.Busy, PanelActions.Stop, "Your friend gets a fresh copy of this battle.",
+                            "It is sent at the next quiet moment of your turn. Keep playing.");
+                        break;
+                    }
+                    if (f.BattleJoin)
+                    {
+                        Set(ref v, PanelTone.Busy, PanelActions.Stop, "Your friend is about to join this battle.",
+                            "They get in at the next quiet moment of your turn. Keep playing.");
                         break;
                     }
                     Set(ref v, PanelTone.Busy, PanelActions.Stop, "Your friend is waiting for you.",
@@ -444,7 +474,8 @@ namespace X2Coop.UI
                     if (f.InBattle && (_place == HostPlace.Unknown || _place == HostPlace.Battle))
                     {
                         Set(ref v, PanelTone.Good, PanelActions.Stop, "In the battle with your friend.",
-                            "The line at the top says whose turn it is and which soldiers are yours.");
+                            f.Commands ? "The line at the top says whose turn it is and which soldiers are yours."
+                                : "You see it as it happens. If your friend lets you command soldiers, a line at the top says when it is your turn.");
                         break;
                     }
                     string hostTitle, hostHelp;
@@ -460,19 +491,21 @@ namespace X2Coop.UI
                     break;
                 case PanelPhase.MapGone:
                     Set(ref v, PanelTone.Bad, PanelActions.Stop | PanelActions.Reload, "You left the shared map.",
-                        "Press Reload map to get it back.");
+                        "Press Reload map to get it back. If your friend lets you watch battles, you are also brought back when one starts. "
+                        + "Press Leave if you do not want that.");
                     v.BannerSeconds = -1f;
                     break;
                 case PanelPhase.LoadFailed:
                     Set(ref v, PanelTone.Bad, PanelActions.Stop | PanelActions.Reload, "The campaign could not be loaded.",
-                        "Press Reload map to try again. If it keeps failing, restart the game on both PCs.");
+                        HostBusy ? "Press Reload map to try again. If it does not work, the map comes back when your friend is on it."
+                            : "Press Reload map to try again. If it keeps failing, restart the game on both PCs.");
                     v.BannerSeconds = -1f;
                     break;
 
                 case PanelPhase.SaveRefused:
                     Set(ref v, PanelTone.Bad, PanelActions.Stop | PanelActions.Reload, "Your friend's campaign was not opened.",
                         "It failed the safety check, so it was not loaded. The mod will not ask for it again by itself. "
-                        + "Press Reload map to try once more, or ask your friend to load an earlier save.");
+                        + "Press Reload map to try again, or ask your friend to load an earlier save.");
                     v.BannerSeconds = -1f;
                     break;
 

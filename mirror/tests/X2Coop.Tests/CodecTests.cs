@@ -139,6 +139,79 @@ namespace X2Coop.Tests
             Assert.Null(MsgCodec.Encode(m));
         }
 
+        private static BattleLine[] Lines(int n, string text)
+        {
+            var lines = new BattleLine[n];
+            for (int i = 0; i < n; i++) { lines[i].Text = text; }
+            return lines;
+        }
+
+        [Fact]
+        public void BattleGoals_LimitsHoldOnBothSides()
+        {
+            string most = new string('a', BattleGoalsMsg.MaxTextBytes);
+            var m = new BattleGoalsMsg { SessionId = Sid, Kind = BattleTextKind.Goals, Lines = Lines(BattleGoalsMsg.MaxLines, most) };
+            byte[] wire = Round(m, Sid);
+            Round(new BattleGoalsMsg { SessionId = Sid, Kind = BattleTextKind.Goals }, Sid); // a mission without goals
+            Round(new BattleGoalsMsg { SessionId = Sid, Kind = BattleTextKind.Note, Tenths = 30, Lines = Lines(1, "Sam has panicked!") }, Sid);
+
+            // Offsets: kind, tenths, count, then state and text of the first line.
+            foreach (var bad in new[] { new[] { 0, 0 }, new[] { 0, 3 }, new[] { 0, (int)BattleTextKind.Note }, new[] { 2, BattleGoalsMsg.MaxLines + 1 }, new[] { 2, 255 }, new[] { 2, 1 }, new[] { 3, BattleLine.MaxState + 1 }, new[] { 6, 0x7F } })
+            {
+                byte[] odd = (byte[])wire.Clone();
+                odd[MsgCodec.EnvelopeSize + bad[0]] = (byte)bad[1];
+                Assert.False(MsgCodec.TryDecode(odd, 0, odd.Length, Sid, out NetMessage back, out MsgCodec.DropReason drop), "byte " + bad[0] + " = " + bad[1]);
+            }
+
+            m.Lines[3].Text += "a";
+            Assert.Null(MsgCodec.Encode(m));
+            m.Lines[3] = new BattleLine { State = BattleLine.MaxState + 1, Text = "a" };
+            Assert.Null(MsgCodec.Encode(m));
+            m.Lines = Lines(BattleGoalsMsg.MaxLines + 1, "a");
+            Assert.Null(MsgCodec.Encode(m));
+            m.Lines = null;
+            Assert.Null(MsgCodec.Encode(m));
+            foreach (int n in new[] { 0, 2 }) { Assert.Null(MsgCodec.Encode(new BattleGoalsMsg { SessionId = Sid, Kind = BattleTextKind.Note, Lines = Lines(n, "a") })); }
+            Assert.Null(MsgCodec.Encode(new BattleGoalsMsg { SessionId = Sid, Lines = Lines(1, "a") }));
+        }
+
+        [Fact]
+        public void BattleGoals_ArriveWithoutRichText()
+        {
+            var cases = new[]
+            {
+                new[] { "Return soldiers to dropship (3/8)", "Return soldiers to dropship (3/8)" },
+                new[] { "<size=400%><color=red>Goal</color></size>", "Goal" },
+                new[] { "<<b>color=red>Goal", "color=red>Goal" },
+                new[] { "<color=red<b>>Goal", "color=red>Goal" },
+                new[] { "\\u003Csize=400%>Goal", "/u003Csize=400%>Goal" },   // the game's text drawing would make a < of it
+                new[] { "\\U0000003Cb>Goal", "/U0000003Cb>Goal" },
+                new[] { "5 < 7", "5  7" },
+                new[] { "a > b", "a > b" },
+                new[] { "<", "" },
+                new[] { "<sprite=0>", "" },
+                new[] { "a\tb\0c", "a b c" },
+                new[] { "1\n2\n3\n4\n5", "1\n2\n3\n4 5" },
+            };
+            foreach (string[] c in cases)
+            {
+                byte[] wire = MsgCodec.Encode(new BattleGoalsMsg { SessionId = Sid, Kind = BattleTextKind.Goals, Lines = Lines(1, c[0]) });
+                Assert.True(MsgCodec.TryDecode(wire, 0, wire.Length, Sid, out NetMessage back, out MsgCodec.DropReason drop));
+                Assert.Equal(c[1], ((BattleGoalsMsg)back).Lines[0].Text);
+            }
+            // Whatever is mixed, nothing is left that could begin a tag, and the words only get shorter.
+            var rnd = new Random(20261225);
+            const string parts = "<<<>>\\\\u003CbU/ =\n\r%";
+            for (int i = 0; i < 20000; i++)
+            {
+                var raw = new char[rnd.Next(60)];
+                for (int k = 0; k < raw.Length; k++) { raw[k] = parts[rnd.Next(parts.Length)]; }
+                string plain = BattleGoalsMsg.Plain(new string(raw));
+                Assert.True(plain.IndexOf('<') < 0 && plain.IndexOf('\\') < 0 && plain.Length <= raw.Length, new string(raw));
+            }
+            Assert.Equal(string.Empty, BattleGoalsMsg.Plain(null));
+        }
+
         [Fact]
         public void SelfTest_LogsCodecOk()
         {
